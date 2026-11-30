@@ -54,11 +54,49 @@
     <input matInput [(ngModel)]="telefono" name="telefono" placeholder="+57 300 0000000" />
   </mat-form-field>
 
-  <mat-form-field appearance="outline" class="form-dialogo__campo">
-    <mat-label>Usuario en World Office</mat-label>
-    <input matInput [(ngModel)]="usuarioWO" name="usuarioWO" placeholder="ej. ANDERSON" />
-    <mat-hint>Se usa cuando esta persona aprueba un documento sincronizado desde World Office, para que quede a nombre de su propio usuario allá.</mat-hint>
-  </mat-form-field>
+  <fieldset class="usuario-wo">
+    <legend>World Office</legend>
+
+    <mat-form-field appearance="outline" class="form-dialogo__campo">
+      <mat-label>Usuario de World Office (inicio de sesión)</mat-label>
+      <input matInput [ngModel]="usuarioWO" (ngModelChange)="cambioUsuarioWO($event)" name="usuarioWO" placeholder="ej. YAZMIN RENDON" />
+      <mat-hint>Con este usuario quedan grabadas en WO sus aprobaciones de OC y sus cotizaciones.</mat-hint>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="form-dialogo__campo">
+      <mat-label>Persona en World Office ("Elaborado por")</mat-label>
+      <input matInput [ngModel]="textoPersona" (ngModelChange)="buscarPersona($event)" name="personaWO"
+        [matAutocomplete]="autoPersona" placeholder="Busca por nombre o cédula" />
+      @if (persona()) {
+        <button mat-icon-button matSuffix type="button" (click)="quitarPersona()" aria-label="Quitar persona"><mat-icon>close</mat-icon></button>
+      }
+      <mat-autocomplete #autoPersona="matAutocomplete" [displayWith]="nombrePersona" (optionSelected)="elegirPersona($event.option.value)">
+        @for (p of opcionesPersona(); track p.idTerceroWO) {
+          <mat-option [value]="p">{{ p.nombre }} · C.C. {{ p.identificacion }}</mat-option>
+        }
+      </mat-autocomplete>
+      <mat-hint>
+        @if (persona(); as p) {
+          {{ p.identificacion ? 'C.C. ' + p.identificacion + ' · ' : '' }}tercero {{ p.idTerceroWO }} — sale impresa en sus cotizaciones.
+        } @else {
+          La persona que sale impresa como "Elaborado por" en sus cotizaciones.
+        }
+      </mat-hint>
+    </mat-form-field>
+
+    @if (!persona() && sugerencia(); as s) {
+      <div class="usuario-wo__sugerencia">
+        <span>¿Es <strong>{{ s.nombre }}</strong> (C.C. {{ s.identificacion }})?</span>
+        <button mat-stroked-button type="button" (click)="elegirPersona(s)">Sí, usar esta persona</button>
+      </div>
+    }
+
+    @if (rolCotizaciones()) {
+      <p class="usuario-wo__nota" [class.usuario-wo__nota--falta]="!usuarioWO.trim() || !persona()">
+        Tiene el rol "{{ rolCotizaciones()!.nombre }}": los dos datos son obligatorios.
+      </p>
+    }
+  </fieldset>
 
   <mat-form-field appearance="outline" class="form-dialogo__campo">
     <mat-label>Usuario en el World Office de Ferrealiados</mat-label>
@@ -72,15 +110,10 @@
     <mat-hint>Como aparece en "Elaborado por" de la Cotización. Le llegan los avisos de Alistamiento de esas cotizaciones. Varios nombres separados por ";" para compartir avisos.</mat-hint>
   </mat-form-field>
 
-  <mat-form-field appearance="outline" class="form-dialogo__campo">
-    <mat-label>Código de tercero en World Office ("elaborado por")</mat-label>
-    <input matInput type="number" min="1" [(ngModel)]="idTerceroWO" name="idTerceroWO" placeholder="ej. 9602" />
-    <mat-hint>IdTercero de esta persona en WO. Junto con el usuario de WO, es obligatorio para crear cotizaciones desde el portal.</mat-hint>
-  </mat-form-field>
 
   <mat-form-field appearance="outline" class="form-dialogo__campo">
     <mat-label>Roles</mat-label>
-    <mat-select [(ngModel)]="rolesIds" name="roles" multiple>
+    <mat-select [ngModel]="rolesIds()" (ngModelChange)="rolesIds.set($event)" name="roles" multiple>
       @for (rol of data.roles; track rol.id) {
         <mat-option [value]="rol.id">{{ rol.nombre }}</mat-option>
       }
@@ -90,8 +123,49 @@
   @if (editando) {
     <mat-slide-toggle [(ngModel)]="activo" name="activo">Activo</mat-slide-toggle>
   }
+  @if (error()) {
+    <p class="usuario-wo__error" role="alert">{{ error() }}</p>
+  }
 </mat-dialog-content>
 <mat-dialog-actions align="end">
   <button mat-button (click)="cancelar()">Cancelar</button>
   <button mat-flat-button color="primary" (click)="guardar()">Guardar</button>
 </mat-dialog-actions>
+
+<style>
+  .usuario-wo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 0 0 0.75rem;
+    padding: 0.75rem 0.75rem 0.5rem;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 8px;
+  }
+  .usuario-wo legend {
+    padding: 0 0.25rem;
+    color: var(--mat-sys-on-surface-variant);
+  }
+  .usuario-wo__sugerencia {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    background: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+  }
+  .usuario-wo__nota {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--mat-sys-on-surface-variant);
+  }
+  .usuario-wo__nota--falta,
+  .usuario-wo__error {
+    color: var(--mat-sys-error);
+  }
+  .usuario-wo__error {
+    margin: 0.5rem 0 0;
+  }
+</style>
