@@ -261,7 +261,7 @@
                   <input matInput type="number" min="1" step="1" [(ngModel)]="tope" />
                 </mat-form-field>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                  <mat-label>Avisar para recargar cuando baje de</mat-label>
+                  <mat-label>Aviso de recarga bajo</mat-label>
                   <span matTextPrefix>$&nbsp;</span>
                   <input matInput type="number" min="0" step="1" [(ngModel)]="saldoMinimo" />
                   <mat-hint>0 = sin aviso</mat-hint>
@@ -294,26 +294,36 @@
             </section>
 
             <section class="bloque">
-              <h3>Pasos de OC que se pagan con esta caja</h3>
+              <h3>OC de contado que se pagan con esta caja</h3>
               <p class="caja__tenue">
-                En el paso marcado, la OC no se puede aprobar sin un giro de esta caja. Marca "Entrega Asistente Gerencia"
-                del flujo de contado hasta $300.000. Ojo: las OC que ya estén en ese paso también van a pedir el giro.
+                Elige en qué paso de la OC el asistente entrega el efectivo. En ese paso no se va a poder aprobar
+                la OC sin registrar antes el giro de la caja. Normalmente es "Entrega Asistente Gerencia".
               </p>
-              @if (pasos(); as lista) {
-                <ul class="caja__pasos">
-                  @for (p of lista; track p.pasoId) {
-                    <li>
-                      <mat-slide-toggle [checked]="p.requiereGiroCaja" (change)="marcarPaso(p, $event.checked)">
-                        <strong>{{ p.flujo }}</strong> · {{ p.orden }}. {{ p.paso }}
-                      </mat-slide-toggle>
-                      @if (p.ordenesEnElPaso > 0) {
-                        <span class="caja__tenue">({{ p.ordenesEnElPaso }} OC en este paso)</span>
-                      }
-                    </li>
-                  } @empty {
-                    <li class="caja__tenue">No hay flujos activos de OC para esta empresa.</li>
-                  }
-                </ul>
+              @if (flujosPago(); as flujos) {
+                @for (f of flujos; track f.flujoId) {
+                  <div class="caja__flujo">
+                    <strong>{{ f.flujo }}</strong>
+                    <mat-form-field appearance="outline" class="caja__crece" subscriptSizing="dynamic">
+                      <mat-label>¿En qué paso se entrega el efectivo de la caja?</mat-label>
+                      <mat-select [value]="f.pasoPagoId" (selectionChange)="elegirPasoPago(f, $event.value)">
+                        <mat-option [value]="null">No se paga con la caja</mat-option>
+                        @for (p of f.pasos; track p.pasoId) {
+                          <mat-option [value]="p.pasoId">Paso {{ p.orden }}: {{ p.nombre }}</mat-option>
+                        }
+                      </mat-select>
+                    </mat-form-field>
+                    @if (f.pasoPagoId !== null && ordenesEnPaso(f) > 0) {
+                      <p class="caja__tenue">
+                        Hay {{ ordenesEnPaso(f) }} OC en ese paso ahora mismo: también van a necesitar su giro para aprobarse.
+                      </p>
+                    }
+                  </div>
+                } @empty {
+                  <p class="caja__tenue">No hay flujos activos de OC de contado con valor máximo para esta empresa.</p>
+                }
+                <p class="caja__tenue">
+                  Antes de activarlo, recarga la caja: si queda en $0, el asistente no puede girar y las OC se quedan sin aprobar.
+                </p>
               } @else {
                 <p class="caja__tenue">Cargando…</p>
               }

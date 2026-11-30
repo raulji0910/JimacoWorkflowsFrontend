@@ -158,12 +158,19 @@ export interface ResultadoArqueo {
   ajuste: MovimientoCaja | null;
 }
 
-export interface PasoPagoCaja {
-  pasoId: number;
+/** Flujo de OC de contado con tope (ej. "hasta $300.000"): en qué paso se entrega el efectivo de la caja. */
+export interface FlujoPagoCaja {
+  flujoId: number;
   flujo: string;
+  valorMaximo: number | null;
+  pasoPagoId: number | null;
+  pasos: PasoFlujoCaja[];
+}
+
+export interface PasoFlujoCaja {
+  pasoId: number;
   orden: number;
-  paso: string;
-  requiereGiroCaja: boolean;
+  nombre: string;
   ordenesEnElPaso: number;
 }
 
