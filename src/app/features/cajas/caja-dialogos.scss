@@ -1,9 +1,18 @@
+// El ancho lo pone cada diálogo al abrirse (480px recarga/arqueo, 640px giro) con maxWidth 95vw:
+// el contenido NO debe imponer un mínimo propio (antes min-width 560px desbordaba el de 480px:
+// barra horizontal y título corrido — 2026-12-01).
 .dlg {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  min-width: min(560px, 80vw);
+  min-width: 0;
+  box-sizing: border-box;
   padding-top: 0.5rem !important;
+  overflow-x: hidden;
+
+  > mat-form-field {
+    width: 100%;
+  }
 }
 
 .dlg__fila {
