@@ -178,3 +178,11 @@
 .estado--Anulado {
   text-decoration: line-through;
 }
+
+.dlg__indicativo {
+  flex: 0 0 7.5rem;
+}
+
+.dlg__error-campo {
+  color: var(--mat-sys-error);
+}

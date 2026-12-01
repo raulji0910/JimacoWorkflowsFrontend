@@ -94,17 +94,34 @@ export interface NuevoGiroData {
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>Cédula</mat-label>
-              <input matInput [(ngModel)]="nuevo.cedula" name="nCedula" inputmode="numeric" required />
+              <input matInput [(ngModel)]="nuevo.cedula" name="nCedula" inputmode="numeric" maxlength="20" required
+                (input)="nuevo.cedula = soloDigitos($event)" />
             </mat-form-field>
           </div>
           <div class="dlg__fila">
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>Teléfono (opcional)</mat-label>
-              <input matInput [(ngModel)]="nuevo.telefono" name="nTelefono" inputmode="tel" />
+            <mat-form-field appearance="outline" class="dlg__indicativo" subscriptSizing="dynamic">
+              <mat-label>Indicativo</mat-label>
+              <span matTextPrefix>+</span>
+              <input matInput [(ngModel)]="nuevo.indicativo" name="nIndicativo" inputmode="numeric" maxlength="3"
+                (input)="nuevo.indicativo = soloDigitos($event)" />
             </mat-form-field>
             <mat-form-field appearance="outline" class="dlg__crece" subscriptSizing="dynamic">
+              <mat-label>Teléfono (opcional)</mat-label>
+              <input matInput [(ngModel)]="nuevo.telefono" name="nTelefono" inputmode="numeric" maxlength="12"
+                placeholder="3001234567" (input)="nuevo.telefono = soloDigitos($event)" />
+              @if (errorTelefono()) {
+                <mat-hint class="dlg__error-campo">{{ errorTelefono() }}</mat-hint>
+              }
+            </mat-form-field>
+          </div>
+          <div class="dlg__fila">
+            <mat-form-field appearance="outline" class="dlg__crece" subscriptSizing="dynamic">
               <mat-label>Correo (opcional)</mat-label>
-              <input matInput [(ngModel)]="nuevo.correo" name="nCorreo" type="email" />
+              <input matInput [(ngModel)]="nuevo.correo" name="nCorreo" type="email" inputmode="email" maxlength="150"
+                placeholder="nombre@empresa.com" />
+              @if (errorCorreo()) {
+                <mat-hint class="dlg__error-campo">{{ errorCorreo() }}</mat-hint>
+              }
             </mat-form-field>
           </div>
           <mat-button-toggle-group [(ngModel)]="nuevo.esInterno" name="nInterno" aria-label="Interno o externo">
@@ -113,7 +130,8 @@ export interface NuevoGiroData {
           </mat-button-toggle-group>
           <div class="dlg__acciones-persona">
             <button mat-button type="button" (click)="creandoPersona.set(false)">Cancelar</button>
-            <button mat-flat-button type="button" (click)="guardarPersona()" [disabled]="ocupado()">Guardar persona</button>
+            <button mat-flat-button type="button" (click)="guardarPersona()"
+              [disabled]="ocupado() || !nuevo.nombre.trim() || nuevo.cedula.length < 4 || !!errorTelefono() || !!errorCorreo()">Guardar persona</button>
           </div>
         </fieldset>
       }
@@ -194,7 +212,28 @@ export class NuevoGiroDialogComponent implements OnInit {
   conceptoId: number | null = this.conceptosActivos.length === 1 ? this.conceptosActivos[0].id : null;
   valor: number | null = null;
   nota = '';
-  nuevo = { nombre: '', cedula: '', telefono: '', correo: '', esInterno: true as boolean | null };
+  nuevo = { nombre: '', cedula: '', indicativo: '57', telefono: '', correo: '', esInterno: true as boolean | null };
+
+  /** Deja solo números en el campo (cédula, indicativo, teléfono) mientras se escribe. */
+  soloDigitos(evento: Event): string {
+    const campo = evento.target as HTMLInputElement;
+    const limpio = campo.value.replace(/\D/g, '');
+    if (campo.value !== limpio) campo.value = limpio;
+    return limpio;
+  }
+
+  errorTelefono(): string | null {
+    const { indicativo, telefono } = this.nuevo;
+    if (!telefono) return null;
+    if (!indicativo) return 'Falta el indicativo del país (Colombia = 57).';
+    if (telefono.length < 7) return 'El teléfono tiene que tener entre 7 y 12 números.';
+    return null;
+  }
+
+  errorCorreo(): string | null {
+    const correo = this.nuevo.correo.trim();
+    return correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo) ? 'Escribe un correo válido, ej. nombre@empresa.com' : null;
+  }
 
   constructor() {
     this.busqueda$
@@ -228,7 +267,7 @@ export class NuevoGiroDialogComponent implements OnInit {
 
   nuevaPersona(): void {
     const texto = this.textoPersona.trim();
-    this.nuevo = { nombre: /^\d+$/.test(texto) ? '' : texto, cedula: /^\d+$/.test(texto) ? texto : '', telefono: '', correo: '', esInterno: true };
+    this.nuevo = { nombre: /^\d+$/.test(texto) ? '' : texto, cedula: /^\d+$/.test(texto) ? texto : '', indicativo: '57', telefono: '', correo: '', esInterno: true };
     this.creandoPersona.set(true);
   }
 
@@ -239,8 +278,8 @@ export class NuevoGiroDialogComponent implements OnInit {
       .crearBeneficiario({
         nombre: this.nuevo.nombre,
         cedula: this.nuevo.cedula,
-        telefono: this.nuevo.telefono || null,
-        correo: this.nuevo.correo || null,
+        telefono: this.nuevo.telefono ? `+${this.nuevo.indicativo || '57'} ${this.nuevo.telefono}` : null,
+        correo: this.nuevo.correo.trim() || null,
         esInterno: this.nuevo.esInterno
       })
       .subscribe({
