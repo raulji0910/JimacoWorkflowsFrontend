@@ -32,6 +32,8 @@ export interface ConceptoCaja {
   id: number;
   nombre: string;
   activo: boolean;
+  /** Concepto fijo de los giros que pagan OC (lo pone el sistema, no se elige a mano). */
+  esPagoOrdenCompra?: boolean;
 }
 
 export interface Beneficiario {
@@ -150,7 +152,8 @@ export interface Giro {
 
 export interface CrearGiro {
   beneficiarioId: number;
-  conceptoId: number;
+  /** null cuando el giro paga OC: el servidor pone el concepto fijo de pago de OC. */
+  conceptoId: number | null;
   valorEntregado: number;
   nota: string | null;
   ordenesCompraIds: number[];

@@ -235,6 +235,21 @@
   gap: 0.35rem;
 }
 
+.caja__concepto-fijo {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.35rem 0;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
 .caja__aviso-oc {
   display: flex;
   align-items: flex-start;

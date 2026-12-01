@@ -1,3 +1,4 @@
+import { InputMilesDirective } from '../../shared/input-miles.directive';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -41,7 +42,7 @@ import {
   selector: 'app-caja-detalle',
   standalone: true,
   imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink, MatButtonModule, MatIconModule, MatTabsModule, MatFormFieldModule,
-    MatInputModule, MatSelectModule, MatSlideToggleModule, MatTooltipModule, PaginadorComponent],
+    MatInputModule, MatSelectModule, MatSlideToggleModule, MatTooltipModule, PaginadorComponent, InputMilesDirective],
   templateUrl: './caja-detalle.component.html',
   styleUrls: ['./caja-detalle.component.scss', './caja-dialogos.scss']
 })
@@ -73,8 +74,8 @@ export class CajaDetalleComponent implements OnInit {
   filtroHasta = '';
 
   // Configuración
-  tope = 0;
-  saldoMinimo = 0;
+  tope: number | null = 0;
+  saldoMinimo: number | null = 0;
   nuevoConcepto = '';
 
   ngOnInit(): void {
@@ -250,7 +251,7 @@ export class CajaDetalleComponent implements OnInit {
   // ---------------- Configuración ----------------
 
   guardarConfiguracion(): void {
-    this.servicio.actualizar(this.cajaId, this.tope, this.saldoMinimo, this.caja()?.exigirGiroDesde != null).subscribe({
+    this.servicio.actualizar(this.cajaId, this.tope ?? 0, this.saldoMinimo ?? 0, this.caja()?.exigirGiroDesde != null).subscribe({
       next: (c) => {
         this.caja.set(c);
         this.avisar('Configuración guardada.');

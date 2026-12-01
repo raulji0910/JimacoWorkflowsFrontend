@@ -14,6 +14,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { CajaService } from '../../core/services/caja.service';
+import { InputMilesDirective } from '../../shared/input-miles.directive';
 import {
   Beneficiario,
   CajaResumen,
@@ -23,6 +24,17 @@ import {
   Giro,
   OrdenCompraPendientePago
 } from '../../core/models/caja.model';
+
+/** Minúsculas, sin tildes, sin puntos de miles ni espacios repetidos (para buscar). */
+function normalizar(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/(\d)[.,](?=\d{3}(\D|$))/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 function mensaje(e: HttpErrorResponse, porDefecto: string): string {
   return e.error?.mensaje ?? porDefecto;
@@ -57,7 +69,7 @@ export interface NuevoGiroData {
   selector: 'app-nuevo-giro-dialog',
   standalone: true,
   imports: [CurrencyPipe, FormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule,
-    MatIconModule, MatCheckboxModule, MatAutocompleteModule, MatButtonToggleModule],
+    MatIconModule, MatCheckboxModule, MatAutocompleteModule, MatButtonToggleModule, InputMilesDirective],
   template: `
     <h2 mat-dialog-title>Nuevo giro — {{ data.caja.nombre }}</h2>
     <mat-dialog-content class="dlg">
@@ -136,39 +148,68 @@ export interface NuevoGiroData {
         </fieldset>
       }
 
-      <!-- Concepto -->
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Concepto</mat-label>
-        <mat-select [(ngModel)]="conceptoId" name="concepto">
-          @for (c of conceptosActivos; track c.id) {
-            <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
-          }
-        </mat-select>
-        @if (conceptosActivos.length === 0) {
-          <mat-hint>No hay conceptos: el administrador de la caja debe crearlos.</mat-hint>
-        }
-      </mat-form-field>
-
-      <!-- OC de contado -->
+      <!-- OC de contado: buscador predictivo -->
       @if (ordenes().length > 0) {
         <div class="dlg__oc">
-          <p class="dlg__subtitulo">OC de contado esperando pago en efectivo (opcional)</p>
-          @for (o of ordenes(); track o.instanciaDocumentoId) {
-            <mat-checkbox [checked]="elegidas().has(o.instanciaDocumentoId)" (change)="alternarOc(o)">
-              OC {{ o.numeroReferencia }} · {{ o.proveedor }} · <strong>{{ o.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
-            </mat-checkbox>
+          <p class="dlg__subtitulo">OC de contado esperando pago en efectivo ({{ ordenes().length }})</p>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Buscar OC por número, proveedor o valor</mat-label>
+            <mat-icon matPrefix>search</mat-icon>
+            <input matInput [ngModel]="textoOc()" (ngModelChange)="buscarOc($event)" [matAutocomplete]="autoOc" name="buscarOc" />
+            <mat-autocomplete #autoOc="matAutocomplete" [displayWith]="sinTexto" (optionSelected)="agregarOc($event.option.value)">
+              @for (o of ocFiltradas(); track o.instanciaDocumentoId) {
+                <mat-option [value]="o">
+                  <strong>OC {{ o.numeroReferencia }}</strong> · {{ o.proveedor }} ·
+                  <strong>{{ o.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
+                </mat-option>
+              } @empty {
+                <mat-option disabled>Ninguna OC pendiente coincide con «{{ textoOc() }}»</mat-option>
+              }
+            </mat-autocomplete>
+          </mat-form-field>
+          @for (o of ocElegidas(); track o.instanciaDocumentoId) {
+            <div class="dlg__oc-elegida">
+              <mat-icon>receipt_long</mat-icon>
+              <span class="dlg__crece">OC {{ o.numeroReferencia }} · {{ o.proveedor }}</span>
+              <strong>{{ o.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
+              <button mat-icon-button type="button" (click)="quitarOc(o)" [attr.aria-label]="'Quitar OC ' + o.numeroReferencia">
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
           }
           @if (totalOc() > 0) {
             <p class="dlg__tenue">Las OC elegidas suman {{ totalOc() | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}.
               Lo que se entregue de más queda como vuelta pendiente.</p>
+          } @else {
+            <p class="dlg__tenue">Opcional: si este giro paga OC, búscalas y agrégalas aquí.</p>
           }
         </div>
+      }
+
+      <!-- Concepto: con OC es el fijo de pago de OC -->
+      @if (elegidas().size > 0) {
+        <p class="dlg__concepto-fijo">
+          <mat-icon>lock</mat-icon>
+          <span>Concepto: <strong>{{ nombreConceptoOc }}</strong><br /><span class="dlg__tenue">Se pone solo cuando el giro paga OC.</span></span>
+        </p>
+      } @else {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Concepto</mat-label>
+          <mat-select [(ngModel)]="conceptoId" name="concepto">
+            @for (c of conceptosManuales; track c.id) {
+              <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
+            }
+          </mat-select>
+          @if (conceptosManuales.length === 0) {
+            <mat-hint>No hay conceptos: el administrador de la caja debe crearlos.</mat-hint>
+          }
+        </mat-form-field>
       }
 
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Valor entregado</mat-label>
         <span matTextPrefix>$&nbsp;</span>
-        <input matInput type="number" min="1" step="1" [(ngModel)]="valor" name="valor" />
+        <input matInput appMiles [(ngModel)]="valor" name="valor" />
         @if (valor && totalOc() > 0 && valor > totalOc()) {
           <mat-hint>Vuelta esperada: {{ valor - totalOc() | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</mat-hint>
         }
@@ -185,7 +226,7 @@ export interface NuevoGiroData {
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button mat-dialog-close>Cancelar</button>
-      <button mat-flat-button (click)="girar()" [disabled]="ocupado() || !persona() || !conceptoId || !valor">Registrar giro</button>
+      <button mat-flat-button (click)="girar()" [disabled]="ocupado() || !persona() || (!conceptoId && elegidas().size === 0) || !valor">Registrar giro</button>
     </mat-dialog-actions>
   `,
   styleUrl: './caja-dialogos.scss'
@@ -196,7 +237,9 @@ export class NuevoGiroDialogComponent implements OnInit {
   private readonly servicio = inject(CajaService);
   private readonly busqueda$ = new Subject<string>();
 
-  readonly conceptosActivos = this.data.conceptos.filter((c) => c.activo);
+  /** Los que se eligen a mano: el de pago de OC lo pone el sistema al marcar OC. */
+  readonly conceptosManuales = this.data.conceptos.filter((c) => c.activo && !c.esPagoOrdenCompra);
+  readonly nombreConceptoOc = this.data.conceptos.find((c) => c.esPagoOrdenCompra)?.nombre ?? 'PAGO ORDEN DE COMPRA';
   readonly personas = signal<Beneficiario[]>([]);
   readonly persona = signal<Beneficiario | null>(null);
   readonly creandoPersona = signal(false);
@@ -204,12 +247,23 @@ export class NuevoGiroDialogComponent implements OnInit {
   readonly elegidas = signal(new Set<number>());
   readonly ocupado = signal(false);
   readonly error = signal<string | null>(null);
-  readonly totalOc = computed(() =>
-    this.ordenes().filter((o) => this.elegidas().has(o.instanciaDocumentoId)).reduce((s, o) => s + o.valor, 0)
-  );
+  readonly textoOc = signal('');
+  readonly ocElegidas = computed(() => this.ordenes().filter((o) => this.elegidas().has(o.instanciaDocumentoId)));
+  readonly totalOc = computed(() => this.ocElegidas().reduce((s, o) => s + o.valor, 0));
+  /** Busca cada palabra escrita en el número de OC, el proveedor y el valor (con o sin puntos); máx. 50 resultados. */
+  readonly ocFiltradas = computed(() => {
+    const palabras = normalizar(this.textoOc().replace(/\$/g, '')).split(' ').filter(Boolean);
+    return this.ordenes()
+      .filter((o) => !this.elegidas().has(o.instanciaDocumentoId))
+      .filter((o) => {
+        const texto = normalizar(`oc ${o.numeroReferencia ?? ''} ${o.proveedor ?? ''} ${Math.round(o.valor)}`);
+        return palabras.every((p) => texto.includes(p));
+      })
+      .slice(0, 50);
+  });
 
   textoPersona = '';
-  conceptoId: number | null = this.conceptosActivos.length === 1 ? this.conceptosActivos[0].id : null;
+  conceptoId: number | null = this.conceptosManuales.length === 1 ? this.conceptosManuales[0].id : null;
   valor: number | null = null;
   nota = '';
   nuevo = { nombre: '', cedula: '', indicativo: '57', telefono: '', correo: '', esInterno: true as boolean | null };
@@ -296,24 +350,41 @@ export class NuevoGiroDialogComponent implements OnInit {
       });
   }
 
-  alternarOc(o: OrdenCompraPendientePago): void {
+  sinTexto = (): string => '';
+
+  buscarOc(texto: unknown): void {
+    // Al elegir una opción llega el objeto, no texto.
+    if (typeof texto === 'string') this.textoOc.set(texto);
+  }
+
+  agregarOc(o: OrdenCompraPendientePago): void {
+    this.elegidas.set(new Set(this.elegidas()).add(o.instanciaDocumentoId));
+    this.textoOc.set('');
+    this.proponerValor();
+  }
+
+  quitarOc(o: OrdenCompraPendientePago): void {
     const elegidas = new Set(this.elegidas());
-    if (elegidas.has(o.instanciaDocumentoId)) elegidas.delete(o.instanciaDocumentoId);
-    else elegidas.add(o.instanciaDocumentoId);
+    elegidas.delete(o.instanciaDocumentoId);
     this.elegidas.set(elegidas);
-    // Propone el valor de las OC si todavía no se escribió uno mayor.
-    if (!this.valor || this.valor < this.totalOc()) this.valor = this.totalOc() || null;
+    this.proponerValor();
+  }
+
+  /** Propone el valor de las OC si todavía no se escribió uno mayor. */
+  private proponerValor(): void {
+    if (!this.valor || this.valor < this.totalOc() || this.elegidas().size === 0) this.valor = this.totalOc() || null;
   }
 
   girar(): void {
     const persona = this.persona();
-    if (!persona || !this.conceptoId || !this.valor) return;
+    const conOc = this.elegidas().size > 0;
+    if (!persona || (!this.conceptoId && !conOc) || !this.valor) return;
     this.ocupado.set(true);
     this.error.set(null);
     this.servicio
       .crearGiro(this.data.caja.id, {
         beneficiarioId: persona.id,
-        conceptoId: this.conceptoId,
+        conceptoId: conOc ? null : this.conceptoId,
         valorEntregado: this.valor,
         nota: this.nota.trim() || null,
         ordenesCompraIds: [...this.elegidas()]
@@ -357,7 +428,7 @@ export interface ValorDialogResultado {
 @Component({
   selector: 'app-valor-caja-dialog',
   standalone: true,
-  imports: [FormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatIconModule],
+  imports: [FormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatIconModule, InputMilesDirective],
   template: `
     <h2 mat-dialog-title>{{ data.titulo }}</h2>
     <mat-dialog-content class="dlg">
@@ -368,7 +439,7 @@ export interface ValorDialogResultado {
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ data.etiquetaValor }}</mat-label>
           <span matTextPrefix>$&nbsp;</span>
-          <input matInput type="number" min="0" step="1" [(ngModel)]="valor" name="valor" cdkFocusInitial />
+          <input matInput appMiles [(ngModel)]="valor" name="valor" cdkFocusInitial />
         </mat-form-field>
       }
       @if (data.etiquetaNota) {

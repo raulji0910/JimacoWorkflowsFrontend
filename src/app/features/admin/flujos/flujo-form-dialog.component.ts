@@ -8,6 +8,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
+import { InputMilesDirective } from '../../../shared/input-miles.directive';
 import { DefinicionFlujo, DefinicionFlujoCrear } from '../../../core/models/flujo.model';
 import { Rol } from '../../../core/models/rol.model';
 
@@ -52,7 +53,8 @@ type FormaDePagoOpcion = 'Cualquiera' | 'Contado' | 'Credito';
     MatCheckboxModule,
     MatButtonModule,
     MatIconModule,
-    MatDividerModule
+    MatDividerModule,
+    InputMilesDirective
   ],
   templateUrl: './flujo-form-dialog.component.html'
 })

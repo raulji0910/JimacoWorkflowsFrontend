@@ -76,10 +76,58 @@
 .dlg__oc {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.4rem;
   padding: 0.5rem 0.75rem;
   border-radius: 8px;
   background: var(--mat-sys-surface-container-low);
+
+  > mat-form-field {
+    width: 100%;
+  }
+}
+
+.dlg__oc-elegida {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0 0 0.5rem;
+  border-radius: 6px;
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+
+  > mat-icon {
+    color: var(--mat-sys-primary);
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+
+  > .dlg__crece {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.dlg__concepto-fijo {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 1px dashed var(--mat-sys-outline-variant);
+
+  > mat-icon {
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
 }
 
 .dlg__subtitulo {
