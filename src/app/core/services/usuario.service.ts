@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { CambiarPassword, RestablecerPassword, Usuario, UsuarioActualizar, UsuarioCrear } from '../models/usuario.model';
+import { CambiarPassword, RestablecerPassword, TerceroUsuario, Usuario, UsuarioActualizar, UsuarioCrear } from '../models/usuario.model';
 
 @Injectable({ providedIn: 'root' })
 export class UsuarioService {
@@ -12,6 +12,11 @@ export class UsuarioService {
 
   listar(): Observable<Usuario[]> {
     return this.http.get<Usuario[]>(this.baseUrl);
+  }
+
+  /** Personas (terceros) de World Office por nombre o cédula — "Elaborado por". */
+  buscarTercerosWO(buscar: string): Observable<TerceroUsuario[]> {
+    return this.http.get<TerceroUsuario[]>(`${this.baseUrl}/terceros-wo`, { params: { buscar } });
   }
 
   crear(dto: UsuarioCrear): Observable<Usuario> {
