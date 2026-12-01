@@ -314,20 +314,14 @@
                 Exigir giro de esta caja para aprobar las OC que se pagan en efectivo
               </mat-slide-toggle>
               <p class="caja__tenue">
-                Aplica en el paso de quien gira esta caja (rol "Paga OC de contado") a las OC de contado de hasta
-                $300.000 y a las que Gerencia o Contabilidad <strong>redirigen a pago en efectivo</strong>, sin importar
-                el valor. Las pagadas por transferencia no lo exigen.
+                Encendido, <strong>toda</strong> OC que esté en el paso de quien gira esta caja (rol "Paga OC de contado")
+                necesita su giro para aprobarse: las de contado de hasta $300.000 y las que Gerencia o Contabilidad
+                redirigen a pago en efectivo. Las que Gerencia paga por transferencia ya no pasan por ese paso.
               </p>
               @if (c.exigirGiroDesde) {
-                <p class="caja__tenue">
-                  Encendido desde el {{ c.exigirGiroDesde | date: 'dd/MM/yyyy hh:mm a' }}: solo las OC que llegan a ese paso
-                  desde entonces exigen el giro; las que ya estaban esperando se aprueban como antes.
-                </p>
+                <p class="caja__tenue">Encendido desde el {{ c.exigirGiroDesde | date: 'dd/MM/yyyy hh:mm a' }}.</p>
               } @else {
-                <p class="caja__tenue">
-                  Apagado: se aprueban sin giro. Al encenderlo, solo las OC que lleguen desde ese momento van a exigir el
-                  giro. Recarga la caja antes de encenderlo.
-                </p>
+                <p class="caja__tenue">Apagado: se aprueban sin giro. Recarga la caja antes de encenderlo.</p>
               }
             </section>
           </div>
