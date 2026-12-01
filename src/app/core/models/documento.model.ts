@@ -175,6 +175,8 @@ export interface DocumentoDetalle {
   pasoActualConfirmaPagoProveedor: boolean;
   // Cajas menores (2026-11-27): aprobar el paso actual exige que la OC tenga giro de la caja menor.
   pasoActualRequiereGiroCaja?: boolean;
+  /** Ya tiene un giro de caja vigente. */
+  tieneGiroCaja?: boolean;
 }
 
 export interface EjecutarAccion {

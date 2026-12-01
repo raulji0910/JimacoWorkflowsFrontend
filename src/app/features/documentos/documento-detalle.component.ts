@@ -116,6 +116,11 @@ export class DocumentoDetalleComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** La OC exige giro de la caja menor y todavía no lo tiene: no se deja ni intentar aprobar. */
+  faltaGiroCaja(d: { estado: string; pasoActualRequiereGiroCaja?: boolean; tieneGiroCaja?: boolean }): boolean {
+    return d.estado === 'EnProceso' && !!d.pasoActualRequiereGiroCaja && !d.tieneGiroCaja;
+  }
+
   aprobar(): void {
     const d = this.documento();
     // Orden de pago a proveedor: confirmar el pago pide banco, fecha y soporte juntos — con eso el

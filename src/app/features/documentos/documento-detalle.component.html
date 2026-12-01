@@ -254,10 +254,21 @@
       </mat-card-content>
 
       @if (d.estado === 'EnProceso' && d.pasoActualRequiereGiroCaja) {
-        <p class="detalle__aviso-caja">
-          Esta OC se paga con la caja menor: antes de aprobar, registra el giro en
-          <a routerLink="/cajas">Cajas</a> (Nuevo giro → elige esta OC).
-        </p>
+        @if (d.tieneGiroCaja) {
+          <p class="detalle__aviso-caja detalle__aviso-caja--ok">
+            <mat-icon>check_circle</mat-icon>
+            <span>Esta OC ya tiene su giro de la caja menor: puedes aprobarla.</span>
+          </p>
+        } @else {
+          <div class="detalle__aviso-caja detalle__aviso-caja--falta">
+            <mat-icon>lock</mat-icon>
+            <span>
+              <strong>Esta OC se paga con efectivo de la caja menor.</strong> No se puede aprobar hasta registrar
+              su giro: en Cajas → Nuevo giro → marca esta OC.
+            </span>
+            <a mat-flat-button routerLink="/cajas">Ir a Cajas</a>
+          </div>
+        }
       }
 
       <mat-card-actions>
@@ -265,10 +276,12 @@
           <button
             mat-flat-button
             color="primary"
-            [disabled]="procesando()"
+            [disabled]="procesando() || faltaGiroCaja(d)"
             (click)="aprobar()"
             [matTooltip]="
-              d.pasoActualRequiereComprobanteEgreso
+              faltaGiroCaja(d)
+                ? 'Primero registra el giro de la caja menor para esta OC'
+                : d.pasoActualRequiereComprobanteEgreso
                 ? 'Te va a pedir el número del Comprobante de Egreso de World Office'
                 : d.pasoActualRequiereComentarioAlAprobar
                   ? 'Te va a pedir un comentario obligatorio'

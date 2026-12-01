@@ -165,9 +165,29 @@
 
 // Cajas menores (2026-11-27): la OC se paga con un giro de la caja antes de aprobar.
 .detalle__aviso-caja {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
   margin: 0 1rem 0.5rem;
   padding: 0.6rem 0.85rem;
   border-radius: 8px;
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+
+  > span {
+    flex: 1 1 260px;
+  }
+
+  mat-icon {
+    flex: none;
+  }
+}
+
+.detalle__aviso-caja--falta {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.detalle__aviso-caja--ok {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
