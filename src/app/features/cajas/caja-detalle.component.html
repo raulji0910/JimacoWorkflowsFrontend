@@ -57,7 +57,7 @@
       <p class="caja__aviso-oc" [class.caja__aviso-oc--falta]="c.valorOrdenesEsperandoGiro > c.saldoActual">
         <mat-icon>{{ c.valorOrdenesEsperandoGiro > c.saldoActual ? 'warning' : 'receipt_long' }}</mat-icon>
         <span>
-          {{ c.ordenesEsperandoGiro }} OC de contado esperando giro por
+          {{ c.ordenesEsperandoGiro }} OC esperando giro de la caja por
           <strong>{{ c.valorOrdenesEsperandoGiro | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>.
           @if (c.valorOrdenesEsperandoGiro > c.saldoActual) {
             La caja tiene {{ c.saldoActual | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}: hay que recargar para poder pagarlas.
@@ -309,20 +309,24 @@
             </section>
 
             <section class="bloque">
-              <h3>OC de contado (hasta $300.000)</h3>
+              <h3>OC que se pagan en efectivo</h3>
               <mat-slide-toggle [checked]="c.exigirGiroDesde !== null" (change)="alternarExigirGiro($event.checked)">
-                Exigir giro de esta caja para aprobar las OC de contado
+                Exigir giro de esta caja para aprobar las OC que se pagan en efectivo
               </mat-slide-toggle>
+              <p class="caja__tenue">
+                Aplica en el paso de quien gira esta caja (rol "Paga OC de contado") a las OC de contado de hasta
+                $300.000 y a las que Gerencia o Contabilidad <strong>redirigen a pago en efectivo</strong>, sin importar
+                el valor. Las pagadas por transferencia no lo exigen.
+              </p>
               @if (c.exigirGiroDesde) {
                 <p class="caja__tenue">
-                  Encendido desde el {{ c.exigirGiroDesde | date: 'dd/MM/yyyy hh:mm a' }}. Las OC de contado que llegan
-                  desde entonces al paso de quien gira esta caja (rol "Paga OC de contado") no se aprueban sin su giro.
-                  Las que ya estaban esperando se aprueban como antes.
+                  Encendido desde el {{ c.exigirGiroDesde | date: 'dd/MM/yyyy hh:mm a' }}: solo las OC que llegan a ese paso
+                  desde entonces exigen el giro; las que ya estaban esperando se aprueban como antes.
                 </p>
               } @else {
                 <p class="caja__tenue">
-                  Apagado: las OC de contado se aprueban sin giro. Al encenderlo, solo las OC que lleguen desde ese
-                  momento al paso de entrega van a exigir el giro. Recarga la caja antes de encenderlo.
+                  Apagado: se aprueban sin giro. Al encenderlo, solo las OC que lleguen desde ese momento van a exigir el
+                  giro. Recarga la caja antes de encenderlo.
                 </p>
               }
             </section>
