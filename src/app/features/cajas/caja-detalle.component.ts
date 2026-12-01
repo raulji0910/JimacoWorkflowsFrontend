@@ -24,7 +24,6 @@ import {
   GiroResumen,
   HistorialCaja,
   MovimientoCaja,
-  FlujoPagoCaja,
   TipoMovimientoCaja
 } from '../../core/models/caja.model';
 import { PaginadorComponent } from '../../shared/paginador.component';
@@ -63,7 +62,6 @@ export class CajaDetalleComponent implements OnInit {
   readonly todos = signal<GiroResumen[] | null>(null);
   readonly historial = signal<HistorialCaja | null>(null);
   readonly conceptos = signal<ConceptoCaja[]>([]);
-  readonly flujosPago = signal<FlujoPagoCaja[] | null>(null);
   readonly cargandoHistorial = signal(false);
   readonly pagina = signal(1);
   readonly esAdmin = computed(() => this.caja()?.esAdministrador ?? false);
@@ -103,9 +101,6 @@ export class CajaDetalleComponent implements OnInit {
   cambioPestana(indice: number): void {
     if (indice === 1 && this.todos() === null) this.cargarTodos();
     if (indice === 2 && this.historial() === null) this.cargarHistorial();
-    if (indice === 3 && this.flujosPago() === null && this.esAdmin()) {
-      this.servicio.flujosPago(this.cajaId).subscribe({ next: (f) => this.flujosPago.set(f) });
-    }
   }
 
   cargarTodos(): void {
@@ -255,7 +250,7 @@ export class CajaDetalleComponent implements OnInit {
   // ---------------- Configuración ----------------
 
   guardarConfiguracion(): void {
-    this.servicio.actualizar(this.cajaId, this.tope, this.saldoMinimo).subscribe({
+    this.servicio.actualizar(this.cajaId, this.tope, this.saldoMinimo, this.caja()?.exigirGiroDesde != null).subscribe({
       next: (c) => {
         this.caja.set(c);
         this.avisar('Configuración guardada.');
@@ -283,21 +278,22 @@ export class CajaDetalleComponent implements OnInit {
     });
   }
 
-  elegirPasoPago(flujo: FlujoPagoCaja, pasoId: number | null): void {
-    this.servicio.elegirPasoPago(this.cajaId, flujo.flujoId, pasoId).subscribe({
-      next: (f) => {
-        this.flujosPago.set((this.flujosPago() ?? []).map((x) => (x.flujoId === f.flujoId ? f : x)));
-        this.avisar(pasoId === null ? 'Las OC de ese flujo ya no se pagan con la caja.' : 'Guardado: en ese paso se va a exigir el giro de caja.');
+  /** Encender/apagar "Exigir giro a las OC" (guarda solo eso: tope y aviso quedan como están guardados). */
+  alternarExigirGiro(encender: boolean): void {
+    const c = this.caja();
+    if (!c) return;
+    this.servicio.actualizar(this.cajaId, c.tope, c.saldoMinimoAlerta, encender).subscribe({
+      next: (r) => {
+        this.caja.set(r);
+        this.avisar(encender
+          ? 'Encendido: las OC de contado que lleguen desde ahora al paso de entrega exigen giro de la caja.'
+          : 'Apagado: las OC de contado se aprueban sin giro de la caja.');
       },
       error: (e: HttpErrorResponse) => {
         this.avisar(e.error?.mensaje ?? 'No se pudo guardar.');
-        this.flujosPago.set([...(this.flujosPago() ?? [])]);
+        this.caja.set({ ...c });
       }
     });
-  }
-
-  ordenesEnPaso(flujo: FlujoPagoCaja): number {
-    return flujo.pasos.find((p) => p.pasoId === flujo.pasoPagoId)?.ordenesEnElPaso ?? 0;
   }
 
 

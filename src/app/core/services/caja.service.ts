@@ -15,7 +15,6 @@ import {
   HistorialCaja,
   MovimientoCaja,
   OrdenCompraPendientePago,
-  FlujoPagoCaja,
   ResultadoArqueo
 } from '../models/caja.model';
 
@@ -35,17 +34,8 @@ export class CajaService {
     return this.http.get<CajaResumen>(`${this.baseUrl}/${cajaId}`);
   }
 
-  actualizar(cajaId: number, tope: number, saldoMinimoAlerta: number): Observable<CajaResumen> {
-    return this.http.put<CajaResumen>(`${this.baseUrl}/${cajaId}`, { tope, saldoMinimoAlerta });
-  }
-
-  flujosPago(cajaId: number): Observable<FlujoPagoCaja[]> {
-    return this.http.get<FlujoPagoCaja[]>(`${this.baseUrl}/${cajaId}/flujos-pago`);
-  }
-
-  /** pasoId null = las OC de ese flujo no se pagan con la caja. */
-  elegirPasoPago(cajaId: number, flujoId: number, pasoId: number | null): Observable<FlujoPagoCaja> {
-    return this.http.put<FlujoPagoCaja>(`${this.baseUrl}/${cajaId}/flujos-pago/${flujoId}`, { pasoId });
+  actualizar(cajaId: number, tope: number, saldoMinimoAlerta: number, exigirGiro: boolean): Observable<CajaResumen> {
+    return this.http.put<CajaResumen>(`${this.baseUrl}/${cajaId}`, { tope, saldoMinimoAlerta, exigirGiro });
   }
 
   conceptos(cajaId: number): Observable<ConceptoCaja[]> {

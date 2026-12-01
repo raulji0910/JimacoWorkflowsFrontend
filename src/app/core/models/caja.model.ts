@@ -21,6 +21,11 @@ export interface CajaResumen {
   esGirador: boolean;
   fechaActualizacion: string | null;
   actualizadoPor: string | null;
+  /** "Exigir giro a las OC" encendido desde (null = apagado). */
+  exigirGiroDesde: string | null;
+  /** OC que llegaron al paso de entrega con "Exigir giro" encendido y todavía no tienen giro. */
+  ordenesEsperandoGiro: number;
+  valorOrdenesEsperandoGiro: number;
 }
 
 export interface ConceptoCaja {
@@ -156,22 +161,6 @@ export interface ResultadoArqueo {
   efectivoContado: number;
   diferencia: number;
   ajuste: MovimientoCaja | null;
-}
-
-/** Flujo de OC de contado con tope (ej. "hasta $300.000"): en qué paso se entrega el efectivo de la caja. */
-export interface FlujoPagoCaja {
-  flujoId: number;
-  flujo: string;
-  valorMaximo: number | null;
-  pasoPagoId: number | null;
-  pasos: PasoFlujoCaja[];
-}
-
-export interface PasoFlujoCaja {
-  pasoId: number;
-  orden: number;
-  nombre: string;
-  ordenesEnElPaso: number;
 }
 
 export const ETIQUETA_MOVIMIENTO: Record<TipoMovimientoCaja, string> = {

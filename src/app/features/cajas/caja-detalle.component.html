@@ -53,6 +53,21 @@
       </div>
     </div>
 
+    @if (c.exigirGiroDesde && c.ordenesEsperandoGiro > 0) {
+      <p class="caja__aviso-oc" [class.caja__aviso-oc--falta]="c.valorOrdenesEsperandoGiro > c.saldoActual">
+        <mat-icon>{{ c.valorOrdenesEsperandoGiro > c.saldoActual ? 'warning' : 'receipt_long' }}</mat-icon>
+        <span>
+          {{ c.ordenesEsperandoGiro }} OC de contado esperando giro por
+          <strong>{{ c.valorOrdenesEsperandoGiro | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>.
+          @if (c.valorOrdenesEsperandoGiro > c.saldoActual) {
+            La caja tiene {{ c.saldoActual | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}: hay que recargar para poder pagarlas.
+          } @else {
+            Regístralas con "Nuevo giro".
+          }
+        </span>
+      </p>
+    }
+
     <mat-tab-group (selectedIndexChange)="cambioPestana($event)" animationDuration="0ms">
       <!-- ============ Pendientes ============ -->
       <mat-tab [label]="'Pendientes (' + pendientes().length + ')'">
@@ -294,38 +309,21 @@
             </section>
 
             <section class="bloque">
-              <h3>OC de contado que se pagan con esta caja</h3>
-              <p class="caja__tenue">
-                Elige en qué paso de la OC el asistente entrega el efectivo. En ese paso no se va a poder aprobar
-                la OC sin registrar antes el giro de la caja. Normalmente es "Entrega Asistente Gerencia".
-              </p>
-              @if (flujosPago(); as flujos) {
-                @for (f of flujos; track f.flujoId) {
-                  <div class="caja__flujo">
-                    <strong>{{ f.flujo }}</strong>
-                    <mat-form-field appearance="outline" class="caja__crece" subscriptSizing="dynamic">
-                      <mat-label>¿En qué paso se entrega el efectivo de la caja?</mat-label>
-                      <mat-select [value]="f.pasoPagoId" (selectionChange)="elegirPasoPago(f, $event.value)">
-                        <mat-option [value]="null">No se paga con la caja</mat-option>
-                        @for (p of f.pasos; track p.pasoId) {
-                          <mat-option [value]="p.pasoId">Paso {{ p.orden }}: {{ p.nombre }}</mat-option>
-                        }
-                      </mat-select>
-                    </mat-form-field>
-                    @if (f.pasoPagoId !== null && ordenesEnPaso(f) > 0) {
-                      <p class="caja__tenue">
-                        Hay {{ ordenesEnPaso(f) }} OC en ese paso ahora mismo: también van a necesitar su giro para aprobarse.
-                      </p>
-                    }
-                  </div>
-                } @empty {
-                  <p class="caja__tenue">No hay flujos activos de OC de contado con valor máximo para esta empresa.</p>
-                }
+              <h3>OC de contado (hasta $300.000)</h3>
+              <mat-slide-toggle [checked]="c.exigirGiroDesde !== null" (change)="alternarExigirGiro($event.checked)">
+                Exigir giro de esta caja para aprobar las OC de contado
+              </mat-slide-toggle>
+              @if (c.exigirGiroDesde) {
                 <p class="caja__tenue">
-                  Antes de activarlo, recarga la caja: si queda en $0, el asistente no puede girar y las OC se quedan sin aprobar.
+                  Encendido desde el {{ c.exigirGiroDesde | date: 'dd/MM/yyyy hh:mm a' }}. Las OC de contado que llegan
+                  desde entonces al paso de quien gira esta caja (rol "Paga OC de contado") no se aprueban sin su giro.
+                  Las que ya estaban esperando se aprueban como antes.
                 </p>
               } @else {
-                <p class="caja__tenue">Cargando…</p>
+                <p class="caja__tenue">
+                  Apagado: las OC de contado se aprueban sin giro. Al encenderlo, solo las OC que lleguen desde ese
+                  momento al paso de entrega van a exigir el giro. Recarga la caja antes de encenderlo.
+                </p>
               }
             </section>
           </div>
