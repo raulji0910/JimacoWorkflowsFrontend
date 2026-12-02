@@ -193,17 +193,32 @@ export interface NuevoGiroData {
           <span>Concepto: <strong>{{ nombreConceptoOc }}</strong><br /><span class="dlg__tenue">Se pone solo cuando el giro paga OC.</span></span>
         </p>
       } @else {
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Concepto</mat-label>
-          <mat-select [(ngModel)]="conceptoId" name="concepto">
-            @for (c of conceptosManuales; track c.id) {
-              <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
-            }
-          </mat-select>
-          @if (conceptosManuales.length === 0) {
-            <mat-hint>No hay conceptos: el administrador de la caja debe crearlos.</mat-hint>
-          }
-        </mat-form-field>
+        @if (!creandoConcepto()) {
+          <div class="dlg__fila">
+            <mat-form-field appearance="outline" class="dlg__crece" subscriptSizing="dynamic">
+              <mat-label>Concepto</mat-label>
+              <mat-select [(ngModel)]="conceptoId" name="concepto">
+                @for (c of conceptosManuales(); track c.id) {
+                  <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
+                }
+              </mat-select>
+              @if (conceptosManuales().length === 0) {
+                <mat-hint>Todavía no hay conceptos: crea el primero con "Nuevo concepto".</mat-hint>
+              }
+            </mat-form-field>
+            <button mat-stroked-button type="button" (click)="nuevoConcepto()"><mat-icon>add</mat-icon> Nuevo concepto</button>
+          </div>
+        } @else {
+          <div class="dlg__fila">
+            <mat-form-field appearance="outline" class="dlg__crece" subscriptSizing="dynamic">
+              <mat-label>Nombre del concepto nuevo</mat-label>
+              <input matInput [(ngModel)]="nombreConcepto" name="nombreConcepto" maxlength="100" placeholder="Ej. TRANSPORTE"
+                (keydown.enter)="guardarConcepto()" cdkFocusInitial />
+            </mat-form-field>
+            <button mat-button type="button" (click)="creandoConcepto.set(false)">Cancelar</button>
+            <button mat-flat-button type="button" (click)="guardarConcepto()" [disabled]="ocupado() || !nombreConcepto.trim()">Guardar</button>
+          </div>
+        }
       }
 
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -238,7 +253,9 @@ export class NuevoGiroDialogComponent implements OnInit {
   private readonly busqueda$ = new Subject<string>();
 
   /** Los que se eligen a mano: el de pago de OC lo pone el sistema al marcar OC. */
-  readonly conceptosManuales = this.data.conceptos.filter((c) => c.activo && !c.esPagoOrdenCompra);
+  readonly conceptosManuales = signal(this.data.conceptos.filter((c) => c.activo && !c.esPagoOrdenCompra));
+  readonly creandoConcepto = signal(false);
+  nombreConcepto = '';
   readonly nombreConceptoOc = this.data.conceptos.find((c) => c.esPagoOrdenCompra)?.nombre ?? 'PAGO ORDEN DE COMPRA';
   readonly personas = signal<Beneficiario[]>([]);
   readonly persona = signal<Beneficiario | null>(null);
@@ -263,7 +280,7 @@ export class NuevoGiroDialogComponent implements OnInit {
   });
 
   textoPersona = '';
-  conceptoId: number | null = this.conceptosManuales.length === 1 ? this.conceptosManuales[0].id : null;
+  conceptoId: number | null = this.conceptosManuales().length === 1 ? this.conceptosManuales()[0].id : null;
   valor: number | null = null;
   nota = '';
   nuevo = { nombre: '', cedula: '', indicativo: '57', telefono: '', correo: '', esInterno: true as boolean | null };
@@ -348,6 +365,31 @@ export class NuevoGiroDialogComponent implements OnInit {
           this.error.set(mensaje(e, 'No se pudo guardar la persona.'));
         }
       });
+  }
+
+  nuevoConcepto(): void {
+    this.nombreConcepto = '';
+    this.creandoConcepto.set(true);
+  }
+
+  /** Quien gira también crea conceptos (renombrarlos o desactivarlos es del administrador). */
+  guardarConcepto(): void {
+    const nombre = this.nombreConcepto.trim();
+    if (!nombre) return;
+    this.ocupado.set(true);
+    this.error.set(null);
+    this.servicio.crearConcepto(this.data.caja.id, nombre).subscribe({
+      next: (c) => {
+        this.ocupado.set(false);
+        this.conceptosManuales.set([...this.conceptosManuales(), c].sort((a, b) => a.nombre.localeCompare(b.nombre)));
+        this.conceptoId = c.id;
+        this.creandoConcepto.set(false);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.ocupado.set(false);
+        this.error.set(mensaje(e, 'No se pudo crear el concepto.'));
+      }
+    });
   }
 
   sinTexto = (): string => '';

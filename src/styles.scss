@@ -108,9 +108,23 @@ body {
 // Tablas responsivas: por debajo de 768px, cada fila se apila como una tarjeta — mismo patrón ya
 // probado en Jimaco.Cotizaciones.Web, copiado tal cual (2026-10-07). Cada <td> ya trae
 // [attr.data-label] con el nombre de la columna en todas las tablas .tabla-responsiva de este repo.
+// 2026-12-02: el <tbody> seguía como tabla y tomaba el ancho del contenido más largo (ej. varios roles
+// en una línea = 878 px en un celular de 405): los valores quedaban fuera de la pantalla y solo se
+// veían las etiquetas. Ahora tbody/fila ocupan el ancho de la pantalla y cada valor se parte en líneas.
 @media (max-width: 768px) {
   table.tabla-responsiva {
     display: block;
+    width: 100%;
+    max-width: 100%;
+
+    thead {
+      display: none;
+    }
+
+    tbody {
+      display: block;
+      width: 100%;
+    }
 
     tr.mat-mdc-header-row {
       display: none;
@@ -119,22 +133,37 @@ body {
     tr.mat-mdc-row {
       display: flex;
       flex-direction: column;
+      width: 100%;
+      box-sizing: border-box;
       height: auto;
       padding: 0.5rem 0;
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
     }
 
     td.mat-mdc-cell {
       display: flex;
-      justify-content: space-between;
+      flex-wrap: wrap;
+      justify-content: flex-end;
       align-items: center;
-      gap: 1rem;
+      gap: 0.25rem 0.5rem;
+      min-width: 0;
       border: none;
       padding: 0.35rem 0.75rem;
+      text-align: right;
+      overflow-wrap: anywhere;
 
       &::before {
         content: attr(data-label);
+        margin-right: auto;
+        padding-right: 0.5rem;
+        text-align: left;
         font-weight: 600;
         color: var(--mat-sys-on-surface-variant);
+      }
+
+      > * {
+        min-width: 0;
+        max-width: 100%;
       }
     }
   }

@@ -147,6 +147,7 @@ export class CajaDetalleComponent implements OnInit {
       .open(NuevoGiroDialogComponent, { data: { caja, conceptos: this.conceptos() }, width: '640px', maxWidth: '95vw' })
       .afterClosed()
       .subscribe((giro?: Giro) => {
+        this.servicio.conceptos(this.cajaId).subscribe({ next: (c) => this.conceptos.set(c) });
         if (!giro) return;
         this.avisar(`Giro #${giro.numero} registrado.` + (giro.vueltaPendiente > 0 ? ` Vuelta pendiente: $${this.miles(giro.vueltaPendiente)}.` : ''));
         this.recargar();

@@ -31,17 +31,39 @@
     opacity: 0.6;
   }
 
+  // En celular el título y el nombre del usuario se recortan con "…" en vez de empujar el botón de
+  // salir fuera de la pantalla (2026-12-02).
   &__titulo {
     margin-left: 0.5rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   &__spacer {
-    flex: 1 1 auto;
+    flex: 1 1 0.5rem;
   }
 
   &__usuario {
-    margin-right: 0.5rem;
+    margin-right: 0.25rem;
     font-size: 0.9rem;
+    min-width: 0;
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 480px) {
+    &__titulo {
+      font-size: 1.05rem;
+    }
+
+    &__usuario {
+      font-size: 0.8rem;
+      max-width: 32%;
+    }
   }
 
   &__contenido {
