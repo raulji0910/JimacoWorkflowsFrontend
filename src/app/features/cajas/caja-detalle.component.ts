@@ -256,7 +256,7 @@ export class CajaDetalleComponent implements OnInit {
           titulo: `Recibir vuelta del giro #${giro?.numero ?? ''}`,
           descripcion: giro ? `${giro.beneficiario} debe $${this.miles(giro.vueltaPendiente)}.` : undefined,
           etiquetaValor: 'Valor recibido',
-          valorInicial: giro?.vueltaPendiente ?? null,
+          valorInicial: giro ? Math.round(giro.vueltaPendiente) : null,
           etiquetaNota: 'Nota (opcional)',
           textoBoton: 'Registrar vuelta'
         }, (r) => this.servicio.recibirVuelta(this.cajaId, giroId, r.valor ?? 0, r.nota), 'Vuelta registrada.');

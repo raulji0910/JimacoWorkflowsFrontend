@@ -643,9 +643,9 @@ export interface LegalizarGiroData {
               <div class="dlg__crece">
                 <strong>OC {{ o.numeroReferencia }}</strong> · {{ o.proveedor }}
                 <div class="dlg__tenue">Valor de la OC: {{ o.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
-                  @if (pagos()[i] !== null && pagos()[i] !== o.valor) {
-                    <span class="dlg__diferencia">· cobraron {{ abs((pagos()[i] ?? 0) - o.valor) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
-                      {{ (pagos()[i] ?? 0) > o.valor ? 'de más' : 'de menos' }}</span>
+                  @if (pagos()[i] !== null && pagos()[i] !== round(o.valor)) {
+                    <span class="dlg__diferencia">· cobraron {{ abs((pagos()[i] ?? 0) - round(o.valor)) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+                      {{ (pagos()[i] ?? 0) > round(o.valor) ? 'de más' : 'de menos' }}</span>
                   }
                 </div>
               </div>
@@ -718,7 +718,7 @@ export class LegalizarGiroDialogComponent {
 
   readonly utilizado = signal<number | null>(null);
   /** Lo pagado por cada OC (mismo orden que ordenes); arranca en el valor de la OC. */
-  readonly pagos = signal<(number | null)[]>(this.ordenes.map((o) => o.valor));
+  readonly pagos = signal<(number | null)[]>(this.ordenes.map((o) => Math.round(o.valor)));
   readonly vueltas = signal<number | null>(null);
   readonly nota = signal('');
   readonly ocupado = signal(false);
@@ -727,7 +727,8 @@ export class LegalizarGiroDialogComponent {
   readonly legalizado = signal<Giro | null>(null);
   archivos: File[] = [];
 
-  readonly hayDiferencia = computed(() => this.ordenes.some((o, i) => this.pagos()[i] !== null && this.pagos()[i] !== o.valor));
+  /** Las OC de WO traen centavos: lo pagado va al peso y solo es diferencia si cambia el peso. */
+  readonly hayDiferencia = computed(() => this.ordenes.some((o, i) => this.pagos()[i] !== null && this.pagos()[i] !== Math.round(o.valor)));
 
   readonly cuadre = computed(() => {
     const girado = this.data.valorEntregado;
@@ -761,6 +762,7 @@ export class LegalizarGiroDialogComponent {
   });
 
   readonly abs = Math.abs;
+  readonly round = Math.round;
 
   cambiarPago(i: number, valor: number | null): void {
     this.pagos.update((p) => p.map((v, j) => (j === i ? valor : v)));
@@ -828,8 +830,8 @@ export type AccionGiro = 'legalizar' | 'vuelta' | 'anular';
             <dd>
               @for (o of g.ordenesCompra; track o.instanciaDocumentoId) {
                 <div>OC {{ o.numeroReferencia }} · {{ o.proveedor }} · {{ o.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
-                  @if (o.valorPagado !== o.valor) {
-                    → <strong>pagado {{ o.valorPagado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>&nbsp;<span class="dlg__diferencia">({{ abs(o.valorPagado - o.valor) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }} {{ o.valorPagado > o.valor ? 'de más' : 'de menos' }})&nbsp;</span>
+                  @if (round(o.valorPagado) !== round(o.valor)) {
+                    → <strong>pagado {{ o.valorPagado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>&nbsp;<span class="dlg__diferencia">({{ abs(round(o.valorPagado) - round(o.valor)) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }} {{ o.valorPagado > o.valor ? 'de más' : 'de menos' }})&nbsp;</span>
                   }
                   <span class="dlg__tenue">({{ o.pasoActual ?? 'aprobada' }})</span></div>
               }
@@ -995,6 +997,7 @@ export class GiroDetalleDialogComponent implements OnInit {
   }
 
   readonly abs = Math.abs;
+  readonly round = Math.round;
 
   imprimir(): void {
     abrirEnPestana(this.servicio.pdf(this.data.cajaId, this.data.giroId), () => this.error.set('No se pudo generar el PDF.'));
