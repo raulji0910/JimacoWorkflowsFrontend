@@ -99,6 +99,14 @@ export interface OrdenCompraGiro {
   proveedor: string | null;
   valor: number;
   pasoActual: string | null;
+  /** Lo que de verdad se pagó (igual a valor si no hubo diferencia). */
+  valorPagado: number;
+}
+
+/** Lo pagado por una OC al legalizar un giro de OC. */
+export interface PagoOrdenCompra {
+  instanciaDocumentoId: number;
+  valorPagado: number;
 }
 
 export interface OrdenCompraPendientePago {

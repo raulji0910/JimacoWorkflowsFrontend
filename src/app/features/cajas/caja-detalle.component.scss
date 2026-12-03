@@ -271,7 +271,15 @@
 }
 
 // Columna "Detalle" de Pendientes y Giros (2026-12-03): OC, notas y cuántos soportes tiene.
+.caja__accion-pila {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
 .caja__detalle {
+  min-width: 10rem;
   max-width: 18rem;
   overflow-wrap: anywhere;
 }

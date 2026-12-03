@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SIN_RUEDA } from '../interceptors/loading.interceptor';
 import {
+  PagoOrdenCompra,
   Beneficiario,
   CajaResumen,
   ConceptoCaja,
@@ -105,8 +106,10 @@ export class CajaService {
   }
 
   /** Legalización cuadrada: utilizado + vueltas tiene que dar exacto lo girado (el servidor lo vuelve a validar). */
-  legalizar(cajaId: number, giroId: number, valorGastado: number, valorVueltas: number, nota: string | null): Observable<Giro> {
-    return this.http.post<Giro>(`${this.baseUrl}/${cajaId}/giros/${giroId}/legalizar`, { valorGastado, valorVueltas, nota });
+  /** En un giro de OC van los pagos de cada OC y valorVueltas son las vueltas que entrega ahora. */
+  legalizar(cajaId: number, giroId: number, valorGastado: number, valorVueltas: number, nota: string | null,
+    pagosOc: PagoOrdenCompra[] | null = null): Observable<Giro> {
+    return this.http.post<Giro>(`${this.baseUrl}/${cajaId}/giros/${giroId}/legalizar`, { valorGastado, valorVueltas, nota, pagosOc });
   }
 
   recibirVuelta(cajaId: number, giroId: number, valor: number, nota: string | null): Observable<Giro> {

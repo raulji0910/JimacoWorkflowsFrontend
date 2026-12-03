@@ -274,7 +274,10 @@ export class CajaDetalleComponent implements OnInit {
     }
   }
 
-  /** Legalización cuadrada: utilizado + vueltas = girado (si no cuadra, no deja). */
+  /**
+   * Legalización cuadrada: utilizado + vueltas = girado (si no cuadra, no deja). Un giro de OC con vuelta
+   * pendiente se legaliza con lo que de verdad se pagó por cada OC (por eso se carga el giro completo).
+   */
   private legalizar(giroId: number, resumen?: GiroResumen): void {
     const abrir = (data: LegalizarGiroData) =>
       this.dialog
@@ -285,13 +288,17 @@ export class CajaDetalleComponent implements OnInit {
           this.avisar(`Giro #${giro.numero} legalizado y cerrado.` + (giro.valorVueltasRecibidas > 0 ? ` Vueltas: $${this.miles(giro.valorVueltasRecibidas)}.` : ''));
           this.recargar();
         });
-    if (resumen) {
+    if (resumen && resumen.estado === 'Abierto') {
       abrir({ cajaId: this.cajaId, giroId, numero: resumen.numero, beneficiario: resumen.beneficiario, valorEntregado: resumen.valorEntregado });
       return;
     }
-    // Abierto desde el historial: el giro no está en las listas cargadas.
+    // Giro de OC, o abierto desde el historial (no está en las listas cargadas).
     this.servicio.giro(this.cajaId, giroId).subscribe({
-      next: (g) => abrir({ cajaId: this.cajaId, giroId, numero: g.numero, beneficiario: g.beneficiario.nombre, valorEntregado: g.valorEntregado }),
+      next: (g) => abrir({
+        cajaId: this.cajaId, giroId, numero: g.numero, beneficiario: g.beneficiario.nombre, valorEntregado: g.valorEntregado,
+        ordenesCompra: g.estado === 'VueltaPendiente' ? g.ordenesCompra : undefined,
+        vueltasRecibidas: g.estado === 'VueltaPendiente' ? g.valorVueltasRecibidas : undefined
+      }),
       error: (e: HttpErrorResponse) => this.avisar(e.error?.mensaje ?? 'No se pudo cargar el giro.')
     });
   }

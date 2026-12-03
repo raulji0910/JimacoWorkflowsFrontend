@@ -126,7 +126,13 @@
                     @if (g.estado === 'Abierto') {
                       <button mat-stroked-button (click)="accionGiro(g.id, 'legalizar')">Legalizar</button>
                     } @else {
-                      <button mat-stroked-button (click)="accionGiro(g.id, 'vuelta')">Recibir vuelta</button>
+                      <div class="caja__accion-pila">
+                        <button mat-stroked-button (click)="accionGiro(g.id, 'vuelta')">Recibir vuelta</button>
+                        @if (g.ordenesCompra.length) {
+                          <button mat-button (click)="accionGiro(g.id, 'legalizar')"
+                            matTooltip="Cuando al proveedor le cobraron más o menos que la OC">Legalizar con lo pagado</button>
+                        }
+                      </div>
                     }
                   </td>
                 </tr>

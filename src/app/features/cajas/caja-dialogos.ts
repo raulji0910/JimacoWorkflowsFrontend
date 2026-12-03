@@ -23,6 +23,7 @@ import {
   ETIQUETA_ESTADO_GIRO,
   ETIQUETA_MOVIMIENTO,
   Giro,
+  OrdenCompraGiro,
   OrdenCompraPendientePago
 } from '../../core/models/caja.model';
 
@@ -605,12 +606,20 @@ export interface LegalizarGiroData {
   numero: number;
   beneficiario: string;
   valorEntregado: number;
+  /** Giro de OC con vuelta pendiente: se legaliza con lo que de verdad se pagó por cada OC. */
+  ordenesCompra?: OrdenCompraGiro[];
+  /** Vueltas ya recibidas del giro de OC (con "Recibir vuelta"). */
+  vueltasRecibidas?: number;
 }
 
 /**
  * Pedido del usuario (2026-12-03): "se coloca lo utilizado ... en la misma legalización se colocan las
  * vueltas a entregar y si no cuadra el sistema no lo debe dejar legalizar". Utilizado ≤ girado y
  * utilizado + vueltas = girado, exacto; el botón no se habilita hasta que cuadra (y el servidor lo repite).
+ *
+ * Giro de OC (mismo día): "o les cobran más o les cobran menos" y la vuelta que falta nunca llega. Se escribe
+ * lo pagado por cada OC (arranca en el valor de la OC); lo utilizado es la suma; con lo ya recibido y las
+ * vueltas de ahora tiene que cuadrar. Si algún pago difiere de la OC la nota (motivo) es obligatoria.
  */
 @Component({
   selector: 'app-legalizar-giro-dialog',
@@ -622,21 +631,54 @@ export interface LegalizarGiroData {
     <mat-dialog-content class="dlg">
       <p class="dlg__disponible">
         Se entregaron <strong>{{ data.valorEntregado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong> a {{ data.beneficiario }}.
+        @if (recibidas > 0) {
+          Ya devolvió <strong>{{ recibidas | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong> de vueltas.
+        }
       </p>
       @if (!legalizado()) {
-        <div class="dlg__fila dlg__fila--arriba">
-          <mat-form-field appearance="outline" class="dlg__crece" subscriptSizing="dynamic">
-            <mat-label>Valor utilizado</mat-label>
-            <span matTextPrefix>$&nbsp;</span>
-            <input matInput appMiles [ngModel]="utilizado()" (ngModelChange)="utilizado.set($event)" name="utilizado" cdkFocusInitial />
-          </mat-form-field>
-          <mat-form-field appearance="outline" class="dlg__crece" subscriptSizing="dynamic">
-            <mat-label>Vueltas que entrega</mat-label>
-            <span matTextPrefix>$&nbsp;</span>
-            <input matInput appMiles [ngModel]="vueltas()" (ngModelChange)="vueltas.set($event)" name="vueltas" />
-            <mat-hint>0 si utilizó todo</mat-hint>
-          </mat-form-field>
-        </div>
+        @if (esOc) {
+          <p class="dlg__tenue">Escribe lo que de verdad se le pagó al proveedor por cada OC.</p>
+          @for (o of ordenes; track o.instanciaDocumentoId; let i = $index) {
+            <div class="dlg__fila dlg__fila--arriba dlg__pago-oc">
+              <div class="dlg__crece">
+                <strong>OC {{ o.numeroReferencia }}</strong> · {{ o.proveedor }}
+                <div class="dlg__tenue">Valor de la OC: {{ o.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+                  @if (pagos()[i] !== null && pagos()[i] !== o.valor) {
+                    <span class="dlg__diferencia">· cobraron {{ abs((pagos()[i] ?? 0) - o.valor) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+                      {{ (pagos()[i] ?? 0) > o.valor ? 'de más' : 'de menos' }}</span>
+                  }
+                </div>
+              </div>
+              <mat-form-field appearance="outline" class="dlg__pagado" subscriptSizing="dynamic">
+                <mat-label>Pagado</mat-label>
+                <span matTextPrefix>$&nbsp;</span>
+                <input matInput appMiles [ngModel]="pagos()[i]" (ngModelChange)="cambiarPago(i, $event)" [name]="'pagado' + i" />
+              </mat-form-field>
+            </div>
+          }
+          <div class="dlg__fila dlg__fila--arriba">
+            <mat-form-field appearance="outline" class="dlg__crece" subscriptSizing="dynamic">
+              <mat-label>Vueltas que entrega ahora</mat-label>
+              <span matTextPrefix>$&nbsp;</span>
+              <input matInput appMiles [ngModel]="vueltas()" (ngModelChange)="vueltas.set($event)" name="vueltas" cdkFocusInitial />
+              <mat-hint>0 si ya no devuelve más</mat-hint>
+            </mat-form-field>
+          </div>
+        } @else {
+          <div class="dlg__fila dlg__fila--arriba">
+            <mat-form-field appearance="outline" class="dlg__crece" subscriptSizing="dynamic">
+              <mat-label>Valor utilizado</mat-label>
+              <span matTextPrefix>$&nbsp;</span>
+              <input matInput appMiles [ngModel]="utilizado()" (ngModelChange)="utilizado.set($event)" name="utilizado" cdkFocusInitial />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="dlg__crece" subscriptSizing="dynamic">
+              <mat-label>Vueltas que entrega</mat-label>
+              <span matTextPrefix>$&nbsp;</span>
+              <input matInput appMiles [ngModel]="vueltas()" (ngModelChange)="vueltas.set($event)" name="vueltas" />
+              <mat-hint>0 si utilizó todo</mat-hint>
+            </mat-form-field>
+          </div>
+        }
 
         <p class="dlg__cuadre" [class.dlg__cuadre--ok]="cuadre().ok" role="status">
           <mat-icon>{{ cuadre().ok ? 'check_circle' : 'error' }}</mat-icon>
@@ -644,8 +686,8 @@ export interface LegalizarGiroData {
         </p>
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Nota (en qué se utilizó)</mat-label>
-          <textarea matInput rows="2" [(ngModel)]="nota" name="nota" maxlength="500"></textarea>
+          <mat-label>{{ hayDiferencia() ? 'Motivo de la diferencia con la OC (obligatorio)' : (esOc ? 'Nota (opcional)' : 'Nota (en qué se utilizó)') }}</mat-label>
+          <textarea matInput rows="2" [ngModel]="nota()" (ngModelChange)="nota.set($event)" name="nota" maxlength="500"></textarea>
         </mat-form-field>
 
         <app-selector-archivos [(archivos)]="archivos" etiqueta="Fotos de facturas o recibos" />
@@ -670,40 +712,68 @@ export class LegalizarGiroDialogComponent {
   readonly ref = inject(MatDialogRef<LegalizarGiroDialogComponent, Giro>);
   private readonly servicio = inject(CajaService);
 
+  readonly ordenes = this.data.ordenesCompra ?? [];
+  readonly esOc = this.ordenes.length > 0;
+  readonly recibidas = this.data.vueltasRecibidas ?? 0;
+
   readonly utilizado = signal<number | null>(null);
+  /** Lo pagado por cada OC (mismo orden que ordenes); arranca en el valor de la OC. */
+  readonly pagos = signal<(number | null)[]>(this.ordenes.map((o) => o.valor));
   readonly vueltas = signal<number | null>(null);
+  readonly nota = signal('');
   readonly ocupado = signal(false);
   readonly error = signal<string | null>(null);
   /** Quedó legalizado pero fallaron los archivos: ya no se puede volver a legalizar, solo cerrar. */
   readonly legalizado = signal<Giro | null>(null);
-  nota = '';
   archivos: File[] = [];
+
+  readonly hayDiferencia = computed(() => this.ordenes.some((o, i) => this.pagos()[i] !== null && this.pagos()[i] !== o.valor));
 
   readonly cuadre = computed(() => {
     const girado = this.data.valorEntregado;
-    const utilizado = this.utilizado();
-    const vueltas = this.vueltas();
     const pesos = (v: number) => '$' + Math.round(v).toLocaleString('es-CO');
-    if (utilizado === null) return { ok: false, texto: 'Escribe el valor utilizado.' };
-    if (utilizado > girado) return { ok: false, texto: `Lo utilizado no puede ser mayor que lo girado (${pesos(girado)}).` };
-    if (vueltas === null) return { ok: false, texto: `Escribe las vueltas que entrega (deben ser ${pesos(girado - utilizado)}).` };
-    const suma = utilizado + vueltas;
-    if (suma === girado) return { ok: true, texto: `Cuadra: ${pesos(utilizado)} utilizado + ${pesos(vueltas)} de vueltas = ${pesos(girado)}.` };
+    let utilizado: number | null;
+    if (this.esOc) {
+      const pagos = this.pagos();
+      if (pagos.some((p) => p === null || p <= 0)) return { ok: false, texto: 'Escribe lo pagado por cada OC.' };
+      utilizado = pagos.reduce<number>((s, p) => s + (p ?? 0), 0);
+    } else {
+      utilizado = this.utilizado();
+      if (utilizado === null) return { ok: false, texto: 'Escribe el valor utilizado.' };
+    }
+    if (utilizado > girado) return { ok: false, texto: `Lo utilizado (${pesos(utilizado)}) no puede ser mayor que lo girado (${pesos(girado)}).` };
+    const vueltas = this.vueltas();
+    const faltante = girado - utilizado - this.recibidas;
+    if (vueltas === null) return { ok: false, texto: `Escribe las vueltas que entrega (deben ser ${pesos(Math.max(0, faltante))}).` };
+    const suma = utilizado + this.recibidas + vueltas;
+    const ya = this.recibidas > 0 ? ` + ${pesos(this.recibidas)} ya devueltos` : '';
+    if (suma === girado) {
+      if (this.hayDiferencia() && !this.nota().trim())
+        return { ok: false, texto: 'Lo pagado no es el valor de la OC: escribe el motivo de la diferencia en la nota.' };
+      return { ok: true, texto: `Cuadra: ${pesos(utilizado)} utilizado${ya} + ${pesos(vueltas)} de vueltas = ${pesos(girado)}.` };
+    }
     const diferencia = girado - suma;
     return {
       ok: false,
-      texto: `No cuadra: ${pesos(utilizado)} + ${pesos(vueltas)} = ${pesos(suma)} de ${pesos(girado)} girados. ` +
+      texto: `No cuadra: ${pesos(utilizado)}${ya} + ${pesos(vueltas)} = ${pesos(suma)} de ${pesos(girado)} girados. ` +
         (diferencia > 0 ? `Faltan ${pesos(diferencia)}.` : `Sobran ${pesos(-diferencia)}.`)
     };
   });
 
+  readonly abs = Math.abs;
+
+  cambiarPago(i: number, valor: number | null): void {
+    this.pagos.update((p) => p.map((v, j) => (j === i ? valor : v)));
+  }
+
   legalizar(): void {
-    const utilizado = this.utilizado();
     const vueltas = this.vueltas();
-    if (!this.cuadre().ok || utilizado === null || vueltas === null) return;
+    if (!this.cuadre().ok || vueltas === null) return;
+    const pagos = this.esOc ? this.ordenes.map((o, i) => ({ instanciaDocumentoId: o.instanciaDocumentoId, valorPagado: this.pagos()[i] ?? 0 })) : null;
+    const utilizado = pagos ? pagos.reduce((s, p) => s + p.valorPagado, 0) : this.utilizado() ?? 0;
     this.ocupado.set(true);
     this.error.set(null);
-    this.servicio.legalizar(this.data.cajaId, this.data.giroId, utilizado, vueltas, this.nota.trim() || null).subscribe({
+    this.servicio.legalizar(this.data.cajaId, this.data.giroId, utilizado, vueltas, this.nota().trim() || null, pagos).subscribe({
       next: (giro) => {
         if (this.archivos.length === 0) {
           this.ref.close(giro);
@@ -758,6 +828,9 @@ export type AccionGiro = 'legalizar' | 'vuelta' | 'anular';
             <dd>
               @for (o of g.ordenesCompra; track o.instanciaDocumentoId) {
                 <div>OC {{ o.numeroReferencia }} · {{ o.proveedor }} · {{ o.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+                  @if (o.valorPagado !== o.valor) {
+                    → <strong>pagado {{ o.valorPagado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>&nbsp;<span class="dlg__diferencia">({{ abs(o.valorPagado - o.valor) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }} {{ o.valorPagado > o.valor ? 'de más' : 'de menos' }})&nbsp;</span>
+                  }
                   <span class="dlg__tenue">({{ o.pasoActual ?? 'aprobada' }})</span></div>
               }
             </dd>
@@ -841,6 +914,10 @@ export type AccionGiro = 'legalizar' | 'vuelta' | 'anular';
           <button mat-flat-button (click)="ref.close('legalizar')">Legalizar</button>
         }
         @if (g.estado === 'VueltaPendiente') {
+          @if (g.ordenesCompra.length) {
+            <button mat-stroked-button (click)="ref.close('legalizar')"
+              title="Cuando al proveedor le cobraron más o menos que la OC">Legalizar con lo pagado</button>
+          }
           <button mat-flat-button (click)="ref.close('vuelta')">Recibir vuelta</button>
         }
         <button mat-button mat-dialog-close>Cerrar</button>
@@ -916,6 +993,8 @@ export class GiroDetalleDialogComponent implements OnInit {
       }
     });
   }
+
+  readonly abs = Math.abs;
 
   imprimir(): void {
     abrirEnPestana(this.servicio.pdf(this.data.cajaId, this.data.giroId), () => this.error.set('No se pudo generar el PDF.'));

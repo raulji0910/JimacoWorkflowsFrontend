@@ -315,3 +315,29 @@
 .dlg__tamano {
   white-space: nowrap;
 }
+
+// Legalización de giro de OC: una fila por OC con lo pagado.
+.dlg__pago-oc {
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.dlg__pagado {
+  flex: 0 0 11rem;
+  max-width: 100%;
+}
+
+.dlg__diferencia {
+  color: var(--mat-sys-error);
+  font-weight: 500;
+}
+
+@media (max-width: 600px) {
+  .dlg__pago-oc {
+    flex-wrap: wrap;
+  }
+
+  .dlg__pagado {
+    flex: 1 1 100%;
+  }
+}
