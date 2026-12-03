@@ -37,8 +37,8 @@ export class CajaService {
     return this.http.get<CajaResumen>(`${this.baseUrl}/${cajaId}`);
   }
 
-  actualizar(cajaId: number, tope: number, saldoMinimoAlerta: number, exigirGiro: boolean): Observable<CajaResumen> {
-    return this.http.put<CajaResumen>(`${this.baseUrl}/${cajaId}`, { tope, saldoMinimoAlerta, exigirGiro });
+  actualizar(cajaId: number, tope: number, saldoMinimoAlerta: number, exigirGiro: boolean, horasCorreccionGirador: number | null = null): Observable<CajaResumen> {
+    return this.http.put<CajaResumen>(`${this.baseUrl}/${cajaId}`, { tope, saldoMinimoAlerta, exigirGiro, horasCorreccionGirador });
   }
 
   conceptos(cajaId: number): Observable<ConceptoCaja[]> {

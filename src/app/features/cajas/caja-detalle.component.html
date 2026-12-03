@@ -291,12 +291,18 @@
                   <mat-label>Tope</mat-label>
                   <span matTextPrefix>$&nbsp;</span>
                   <input matInput appMiles [(ngModel)]="tope" />
+                  <mat-hint>Efectivo máximo de la caja</mat-hint>
                 </mat-form-field>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>Aviso de recarga bajo</mat-label>
                   <span matTextPrefix>$&nbsp;</span>
                   <input matInput appMiles [(ngModel)]="saldoMinimo" />
                   <mat-hint>0 = sin aviso</mat-hint>
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Horas para corregir giros</mat-label>
+                  <input matInput type="number" min="0" max="720" step="1" [(ngModel)]="horasCorreccion" name="horasCorreccion" />
+                  <mat-hint>Quien giró anula o corrige sus giros; 0 = solo el administrador</mat-hint>
                 </mat-form-field>
                 <button mat-flat-button (click)="guardarConfiguracion()">Guardar</button>
               </div>

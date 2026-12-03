@@ -87,6 +87,7 @@ export class CajaDetalleComponent implements OnInit {
   // Configuración
   tope: number | null = 0;
   saldoMinimo: number | null = 0;
+  horasCorreccion: number | null = 24;
   nuevoConcepto = '';
 
   ngOnInit(): void {
@@ -101,6 +102,7 @@ export class CajaDetalleComponent implements OnInit {
         this.caja.set(c);
         this.tope = c.tope;
         this.saldoMinimo = c.saldoMinimoAlerta;
+        this.horasCorreccion = c.horasCorreccionGirador;
         this.error.set(null);
       },
       error: (e: HttpErrorResponse) => this.error.set(e.error?.mensaje ?? 'No se pudo cargar la caja.')
@@ -356,7 +358,12 @@ export class CajaDetalleComponent implements OnInit {
   // ---------------- Configuración ----------------
 
   guardarConfiguracion(): void {
-    this.servicio.actualizar(this.cajaId, this.tope ?? 0, this.saldoMinimo ?? 0, this.caja()?.exigirGiroDesde != null).subscribe({
+    const horas = Number(this.horasCorreccion);
+    if (!Number.isInteger(horas) || horas < 0 || horas > 720) {
+      this.avisar('Las horas para corregir giros van de 0 a 720 (30 días).');
+      return;
+    }
+    this.servicio.actualizar(this.cajaId, this.tope ?? 0, this.saldoMinimo ?? 0, this.caja()?.exigirGiroDesde != null, horas).subscribe({
       next: (c) => {
         this.caja.set(c);
         this.avisar('Configuración guardada.');

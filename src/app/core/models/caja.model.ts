@@ -25,6 +25,8 @@ export interface CajaResumen {
   actualizadoPor: string | null;
   /** "Exigir giro a las OC" encendido desde (null = apagado). */
   exigirGiroDesde: string | null;
+  /** Horas que tiene quien giró para anular/corregir sus giros (0 = solo el administrador). */
+  horasCorreccionGirador: number;
   /** OC que llegaron al paso de entrega con "Exigir giro" encendido y todavía no tienen giro. */
   ordenesEsperandoGiro: number;
   valorOrdenesEsperandoGiro: number;
@@ -191,6 +193,8 @@ export interface Giro {
   ordenesCompra: OrdenCompraGiro[];
   movimientos: MovimientoCaja[];
   adjuntos: AdjuntoGiro[];
+  /** El usuario puede anular/corregir este giro (administrador, o quien lo giró dentro del plazo). */
+  puedeAnular: boolean;
 }
 
 export interface CrearGiro {

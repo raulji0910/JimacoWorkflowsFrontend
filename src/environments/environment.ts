@@ -1,5 +1,5 @@
 export const environment = {
   production: false,
   apiUrl: 'http://localhost:8081/api',
-  version: '0.1.91'
+  version: '0.1.92'
 };

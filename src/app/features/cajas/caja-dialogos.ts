@@ -940,7 +940,7 @@ export type AccionGiro = 'legalizar' | 'vuelta' | 'anular' | 'corregir';
       <mat-dialog-actions class="dlg__acciones">
         <button mat-stroked-button (click)="imprimir()"><mat-icon>print</mat-icon> Imprimir para firmar</button>
         <span class="dlg__espacio"></span>
-        @if (data.esAdministrador && g.estado !== 'Anulado') {
+        @if (g.puedeAnular) {
           <button mat-button class="dlg__peligro-texto" (click)="ref.close('anular')">Anular</button>
           <button mat-stroked-button (click)="ref.close('corregir')"
             title="Anula este giro y abre uno nuevo con los mismos datos para poner el valor correcto">Corregir giro</button>
