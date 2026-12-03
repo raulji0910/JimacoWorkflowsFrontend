@@ -269,3 +269,27 @@
   background: var(--mat-sys-error-container);
   color: var(--mat-sys-on-error-container);
 }
+
+// Columna "Detalle" de Pendientes y Giros (2026-12-03): OC, notas y cuántos soportes tiene.
+.caja__detalle {
+  max-width: 18rem;
+  overflow-wrap: anywhere;
+}
+
+.caja__adjuntos {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  color: var(--mat-sys-primary);
+
+  mat-icon {
+    font-size: 1rem;
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+.caja__totales .caja__tenue {
+  margin-left: 0.35rem;
+}

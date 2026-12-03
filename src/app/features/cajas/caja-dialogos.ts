@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -16,6 +16,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { CajaService } from '../../core/services/caja.service';
 import { InputMilesDirective } from '../../shared/input-miles.directive';
 import {
+  AdjuntoGiro,
   Beneficiario,
   CajaResumen,
   ConceptoCaja,
@@ -54,6 +55,87 @@ export function abrirEnPestana(peticion: import('rxjs').Observable<Blob>, alFall
       alFallar();
     }
   });
+}
+
+/** Fotos, PDF, Word y Excel: lo mismo que acepta el servidor. */
+export const TIPOS_ARCHIVO_CAJA = 'image/*,application/pdf,.doc,.docx,.xls,.xlsx';
+export const MAXIMO_ARCHIVOS_CAJA = 10;
+const MAXIMO_BYTES_ARCHIVO = 15_000_000;
+/** Por carga: el nginx del frontend corta las peticiones de más de 60 MB. */
+const MAXIMO_BYTES_CARGA = 50_000_000;
+
+/**
+ * Varias fotos y/o archivos (2026-12-03): se pueden agregar de a uno o varios a la vez (en el celular
+ * abre la cámara o la galería) y quitar antes de guardar.
+ */
+@Component({
+  selector: 'app-selector-archivos',
+  standalone: true,
+  imports: [MatButtonModule, MatIconModule],
+  template: `
+    <div class="dlg__archivos">
+      <button mat-stroked-button type="button" (click)="selector.click()" [disabled]="archivos.length >= maximo">
+        <mat-icon>add_a_photo</mat-icon> {{ etiqueta }}
+      </button>
+      <input #selector type="file" [accept]="tipos" multiple hidden (change)="agregar($event)" />
+      @for (a of archivos; track a; let i = $index) {
+        <div class="dlg__archivo-elegido">
+          <mat-icon>{{ a.type.startsWith('image/') ? 'image' : 'description' }}</mat-icon>
+          <span class="dlg__crece dlg__nombre-archivo">{{ a.name }}</span>
+          <span class="dlg__tenue dlg__tamano">{{ tamano(a.size) }}</span>
+          <button mat-icon-button type="button" (click)="quitar(i)" [attr.aria-label]="'Quitar ' + a.name"><mat-icon>close</mat-icon></button>
+        </div>
+      } @empty {
+        <span class="dlg__tenue">{{ ayuda }}</span>
+      }
+      @if (aviso()) {
+        <p class="dlg__error-campo">{{ aviso() }}</p>
+      }
+    </div>
+  `,
+  styleUrl: './caja-dialogos.scss'
+})
+export class SelectorArchivosComponent {
+  @Input() archivos: File[] = [];
+  @Output() readonly archivosChange = new EventEmitter<File[]>();
+  @Input() etiqueta = 'Agregar fotos o archivos';
+  @Input() ayuda = 'Fotos, PDF, Word o Excel · hasta 10 archivos (15 MB cada uno, 50 MB en total)';
+  readonly tipos = TIPOS_ARCHIVO_CAJA;
+  readonly maximo = MAXIMO_ARCHIVOS_CAJA;
+  readonly aviso = signal<string | null>(null);
+
+  agregar(evento: Event): void {
+    const campo = evento.target as HTMLInputElement;
+    const nuevos = Array.from(campo.files ?? []);
+    campo.value = ''; // permite volver a elegir el mismo archivo
+    const pesados = nuevos.filter((a) => a.size > MAXIMO_BYTES_ARCHIVO).map((a) => a.name);
+    const lista = [...this.archivos];
+    const sinCupo: string[] = [];
+    let total = lista.reduce((s, a) => s + a.size, 0);
+    for (const a of nuevos.filter((x) => x.size > 0 && x.size <= MAXIMO_BYTES_ARCHIVO)) {
+      if (lista.length >= this.maximo || total + a.size > MAXIMO_BYTES_CARGA) {
+        sinCupo.push(a.name);
+        continue;
+      }
+      lista.push(a);
+      total += a.size;
+    }
+    this.aviso.set(
+      pesados.length ? `Pesan más de 15 MB y no se agregaron: ${pesados.join(', ')}.`
+        : sinCupo.length ? `No caben en esta carga (máx. ${this.maximo} archivos y 50 MB): ${sinCupo.join(', ')}. Súbelos después.` : null);
+    this.archivos = lista;
+    this.archivosChange.emit(this.archivos);
+  }
+
+  quitar(indice: number): void {
+    this.archivos = this.archivos.filter((_, i) => i !== indice);
+    this.aviso.set(null);
+    this.archivosChange.emit(this.archivos);
+  }
+
+  tamano(bytes: number): string {
+    return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`;
+  }
 }
 
 // =====================================================================================
@@ -454,17 +536,13 @@ export interface ValorDialogData {
   /** Sin etiqueta = no pide nota. */
   etiquetaNota?: string;
   notaObligatoria?: boolean;
-  archivoObligatorio?: boolean;
   textoBoton: string;
-  /** Permite adjuntar una foto/PDF de soporte (legalización). */
-  permiteArchivo?: boolean;
   peligro?: boolean;
 }
 
 export interface ValorDialogResultado {
   valor: number | null;
   nota: string | null;
-  archivo: File | null;
 }
 
 @Component({
@@ -490,15 +568,6 @@ export interface ValorDialogResultado {
           <textarea matInput rows="2" [(ngModel)]="nota" name="nota" maxlength="500"></textarea>
         </mat-form-field>
       }
-      @if (data.permiteArchivo) {
-        <div class="dlg__archivo">
-          <button mat-stroked-button type="button" (click)="selector.click()">
-            <mat-icon>photo_camera</mat-icon> Foto del soporte{{ data.archivoObligatorio ? '' : ' (opcional)' }}
-          </button>
-          <span class="dlg__tenue">{{ archivo?.name ?? 'Factura o recibo' }}</span>
-          <input #selector type="file" accept="image/*,application/pdf" hidden (change)="elegirArchivo($event)" />
-        </div>
-      }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button mat-dialog-close>Cancelar</button>
@@ -513,22 +582,148 @@ export class ValorCajaDialogComponent {
 
   valor: number | null = this.data.valorInicial ?? null;
   nota = '';
-  archivo: File | null = null;
 
   valido(): boolean {
     if (this.data.etiquetaValor && (this.valor === null || this.valor < 0)) return false;
     if (this.data.notaObligatoria && !this.nota.trim()) return false;
-    if (this.data.archivoObligatorio && !this.archivo) return false;
     return true;
-  }
-
-  elegirArchivo(evento: Event): void {
-    this.archivo = (evento.target as HTMLInputElement).files?.[0] ?? null;
   }
 
   aceptar(): void {
     if (!this.valido()) return;
-    this.ref.close({ valor: this.data.etiquetaValor ? this.valor : null, nota: this.nota.trim() || null, archivo: this.archivo });
+    this.ref.close({ valor: this.data.etiquetaValor ? this.valor : null, nota: this.nota.trim() || null });
+  }
+}
+
+// =====================================================================================
+// Legalización cuadrada (2026-12-03)
+// =====================================================================================
+
+export interface LegalizarGiroData {
+  cajaId: number;
+  giroId: number;
+  numero: number;
+  beneficiario: string;
+  valorEntregado: number;
+}
+
+/**
+ * Pedido del usuario (2026-12-03): "se coloca lo utilizado ... en la misma legalización se colocan las
+ * vueltas a entregar y si no cuadra el sistema no lo debe dejar legalizar". Utilizado ≤ girado y
+ * utilizado + vueltas = girado, exacto; el botón no se habilita hasta que cuadra (y el servidor lo repite).
+ */
+@Component({
+  selector: 'app-legalizar-giro-dialog',
+  standalone: true,
+  imports: [CurrencyPipe, FormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatIconModule,
+    InputMilesDirective, SelectorArchivosComponent],
+  template: `
+    <h2 mat-dialog-title>Legalizar giro #{{ data.numero }}</h2>
+    <mat-dialog-content class="dlg">
+      <p class="dlg__disponible">
+        Se entregaron <strong>{{ data.valorEntregado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong> a {{ data.beneficiario }}.
+      </p>
+      @if (!legalizado()) {
+        <div class="dlg__fila dlg__fila--arriba">
+          <mat-form-field appearance="outline" class="dlg__crece" subscriptSizing="dynamic">
+            <mat-label>Valor utilizado</mat-label>
+            <span matTextPrefix>$&nbsp;</span>
+            <input matInput appMiles [ngModel]="utilizado()" (ngModelChange)="utilizado.set($event)" name="utilizado" cdkFocusInitial />
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="dlg__crece" subscriptSizing="dynamic">
+            <mat-label>Vueltas que entrega</mat-label>
+            <span matTextPrefix>$&nbsp;</span>
+            <input matInput appMiles [ngModel]="vueltas()" (ngModelChange)="vueltas.set($event)" name="vueltas" />
+            <mat-hint>0 si utilizó todo</mat-hint>
+          </mat-form-field>
+        </div>
+
+        <p class="dlg__cuadre" [class.dlg__cuadre--ok]="cuadre().ok" role="status">
+          <mat-icon>{{ cuadre().ok ? 'check_circle' : 'error' }}</mat-icon>
+          <span>{{ cuadre().texto }}</span>
+        </p>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Nota (en qué se utilizó)</mat-label>
+          <textarea matInput rows="2" [(ngModel)]="nota" name="nota" maxlength="500"></textarea>
+        </mat-form-field>
+
+        <app-selector-archivos [(archivos)]="archivos" etiqueta="Fotos de facturas o recibos" />
+      }
+      @if (error()) {
+        <p class="dlg__error" role="alert">{{ error() }}</p>
+      }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      @if (legalizado(); as g) {
+        <button mat-flat-button (click)="ref.close(g)">Cerrar</button>
+      } @else {
+        <button mat-button mat-dialog-close>Cancelar</button>
+        <button mat-flat-button (click)="legalizar()" [disabled]="ocupado() || !cuadre().ok">Legalizar</button>
+      }
+    </mat-dialog-actions>
+  `,
+  styleUrl: './caja-dialogos.scss'
+})
+export class LegalizarGiroDialogComponent {
+  readonly data = inject<LegalizarGiroData>(MAT_DIALOG_DATA);
+  readonly ref = inject(MatDialogRef<LegalizarGiroDialogComponent, Giro>);
+  private readonly servicio = inject(CajaService);
+
+  readonly utilizado = signal<number | null>(null);
+  readonly vueltas = signal<number | null>(null);
+  readonly ocupado = signal(false);
+  readonly error = signal<string | null>(null);
+  /** Quedó legalizado pero fallaron los archivos: ya no se puede volver a legalizar, solo cerrar. */
+  readonly legalizado = signal<Giro | null>(null);
+  nota = '';
+  archivos: File[] = [];
+
+  readonly cuadre = computed(() => {
+    const girado = this.data.valorEntregado;
+    const utilizado = this.utilizado();
+    const vueltas = this.vueltas();
+    const pesos = (v: number) => '$' + Math.round(v).toLocaleString('es-CO');
+    if (utilizado === null) return { ok: false, texto: 'Escribe el valor utilizado.' };
+    if (utilizado > girado) return { ok: false, texto: `Lo utilizado no puede ser mayor que lo girado (${pesos(girado)}).` };
+    if (vueltas === null) return { ok: false, texto: `Escribe las vueltas que entrega (deben ser ${pesos(girado - utilizado)}).` };
+    const suma = utilizado + vueltas;
+    if (suma === girado) return { ok: true, texto: `Cuadra: ${pesos(utilizado)} utilizado + ${pesos(vueltas)} de vueltas = ${pesos(girado)}.` };
+    const diferencia = girado - suma;
+    return {
+      ok: false,
+      texto: `No cuadra: ${pesos(utilizado)} + ${pesos(vueltas)} = ${pesos(suma)} de ${pesos(girado)} girados. ` +
+        (diferencia > 0 ? `Faltan ${pesos(diferencia)}.` : `Sobran ${pesos(-diferencia)}.`)
+    };
+  });
+
+  legalizar(): void {
+    const utilizado = this.utilizado();
+    const vueltas = this.vueltas();
+    if (!this.cuadre().ok || utilizado === null || vueltas === null) return;
+    this.ocupado.set(true);
+    this.error.set(null);
+    this.servicio.legalizar(this.data.cajaId, this.data.giroId, utilizado, vueltas, this.nota.trim() || null).subscribe({
+      next: (giro) => {
+        if (this.archivos.length === 0) {
+          this.ref.close(giro);
+          return;
+        }
+        this.servicio.subirAdjuntos(this.data.cajaId, this.data.giroId, this.archivos, 'Legalizacion').subscribe({
+          next: (conArchivos) => this.ref.close(conArchivos),
+          error: (e: HttpErrorResponse) => {
+            this.ocupado.set(false);
+            this.legalizado.set(giro);
+            this.error.set(`El giro quedó legalizado, pero no se pudieron subir los archivos: ${mensaje(e, 'error al subir')} ` +
+              'Agrégalos desde el detalle del giro con "Agregar soportes".');
+          }
+        });
+      },
+      error: (e: HttpErrorResponse) => {
+        this.ocupado.set(false);
+        this.error.set(mensaje(e, 'No se pudo legalizar el giro.'));
+      }
+    });
   }
 }
 
@@ -542,12 +737,12 @@ export interface GiroDetalleData {
   esAdministrador: boolean;
 }
 
-export type AccionGiro = 'legalizar' | 'vuelta' | 'anular' | 'soporte';
+export type AccionGiro = 'legalizar' | 'vuelta' | 'anular';
 
 @Component({
   selector: 'app-giro-detalle-dialog',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, MatDialogModule, MatButtonModule, MatIconModule],
+  imports: [CurrencyPipe, DatePipe, MatDialogModule, MatButtonModule, MatIconModule, SelectorArchivosComponent],
   template: `
     @if (giro(); as g) {
       <h2 mat-dialog-title>Giro #{{ g.numero }} <span class="estado" [class]="'estado estado--' + g.estado">{{ estados[g.estado] }}</span></h2>
@@ -568,7 +763,7 @@ export type AccionGiro = 'legalizar' | 'vuelta' | 'anular' | 'soporte';
             </dd>
           }
           @if (g.valorLegalizado !== null) {
-            <dt>Gastado</dt><dd>{{ g.valorLegalizado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+            <dt>Utilizado</dt><dd>{{ g.valorLegalizado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
               <span class="dlg__tenue">· {{ g.fechaLegalizacion | date: 'dd/MM/yyyy hh:mm a' }} por {{ g.legalizadoPor }}</span></dd>
             @if (g.notaLegalizacion) { <dt>Legalización</dt><dd>{{ g.notaLegalizacion }}</dd> }
           }
@@ -583,6 +778,48 @@ export type AccionGiro = 'legalizar' | 'vuelta' | 'anular' | 'soporte';
           }
         </dl>
 
+        <p class="dlg__subtitulo">Soportes ({{ g.adjuntos.length }})</p>
+        @for (grupo of grupos(); track grupo.titulo) {
+          <p class="dlg__tenue dlg__grupo">{{ grupo.titulo }}</p>
+          <ul class="dlg__adjuntos">
+            @for (a of grupo.adjuntos; track a.id) {
+              <li>
+                <button mat-button type="button" class="dlg__adjunto" (click)="abrir(a)">
+                  <mat-icon>{{ a.contentType.startsWith('image/') ? 'image' : 'description' }}</mat-icon>
+                  <span class="dlg__nombre-archivo">{{ a.nombreArchivo }}</span>
+                </button>
+                <span class="dlg__tenue">{{ a.fecha | date: 'dd/MM hh:mm a' }} · {{ a.subidoPor }}</span>
+                @if (data.esAdministrador && g.estado !== 'Anulado') {
+                  @if (porQuitar() === a.id) {
+                    <button mat-button type="button" class="dlg__peligro-texto" (click)="quitar(a)" [disabled]="ocupado()">Quitar</button>
+                    <button mat-button type="button" (click)="porQuitar.set(null)">No</button>
+                  } @else {
+                    <button mat-icon-button type="button" (click)="porQuitar.set(a.id)" [attr.aria-label]="'Quitar ' + a.nombreArchivo">
+                      <mat-icon>delete_outline</mat-icon>
+                    </button>
+                  }
+                }
+              </li>
+            }
+          </ul>
+        } @empty {
+          <p class="dlg__tenue">Sin soportes todavía.</p>
+        }
+        @if (g.estado !== 'Anulado') {
+          <app-selector-archivos [(archivos)]="nuevos" etiqueta="Agregar soportes" />
+          @if (nuevos.length) {
+            <div class="dlg__acciones-persona">
+              <button mat-button type="button" (click)="nuevos = []">Cancelar</button>
+              <button mat-flat-button type="button" (click)="subir()" [disabled]="ocupado()">
+                Guardar {{ nuevos.length }} archivo{{ nuevos.length === 1 ? '' : 's' }}
+              </button>
+            </div>
+          }
+        }
+        @if (error()) {
+          <p class="dlg__error" role="alert">{{ error() }}</p>
+        }
+
         <p class="dlg__subtitulo">Movimientos</p>
         <ul class="dlg__movimientos">
           @for (m of g.movimientos; track m.id) {
@@ -596,12 +833,6 @@ export type AccionGiro = 'legalizar' | 'vuelta' | 'anular' | 'soporte';
       </mat-dialog-content>
       <mat-dialog-actions class="dlg__acciones">
         <button mat-stroked-button (click)="imprimir()"><mat-icon>print</mat-icon> Imprimir para firmar</button>
-        @if (g.tieneSoporte) {
-          <button mat-stroked-button (click)="verSoporte()"><mat-icon>image</mat-icon> Ver soporte</button>
-        }
-        @if (g.estado !== 'Anulado') {
-          <button mat-stroked-button (click)="ref.close('soporte')"><mat-icon>photo_camera</mat-icon> {{ g.tieneSoporte ? 'Cambiar' : 'Subir' }} soporte</button>
-        }
         <span class="dlg__espacio"></span>
         @if (data.esAdministrador && (g.estado === 'Abierto' || (g.estado !== 'Anulado' && g.valorVueltasRecibidas === 0))) {
           <button mat-button class="dlg__peligro-texto" (click)="ref.close('anular')">Anular</button>
@@ -629,6 +860,18 @@ export class GiroDetalleDialogComponent implements OnInit {
   readonly tipos = ETIQUETA_MOVIMIENTO;
   readonly giro = signal<Giro | null>(null);
   readonly error = signal<string | null>(null);
+  readonly ocupado = signal(false);
+  readonly porQuitar = signal<number | null>(null);
+  nuevos: File[] = [];
+
+  /** Los del giro y los de la legalización por separado. */
+  readonly grupos = computed(() => {
+    const adjuntos = this.giro()?.adjuntos ?? [];
+    return [
+      { titulo: 'Del giro', adjuntos: adjuntos.filter((a) => a.etapa === 'Soporte') },
+      { titulo: 'De la legalización', adjuntos: adjuntos.filter((a) => a.etapa === 'Legalizacion') }
+    ].filter((g) => g.adjuntos.length > 0);
+  });
 
   ngOnInit(): void {
     this.servicio.giro(this.data.cajaId, this.data.giroId).subscribe({
@@ -637,11 +880,45 @@ export class GiroDetalleDialogComponent implements OnInit {
     });
   }
 
+  abrir(a: AdjuntoGiro): void {
+    abrirEnPestana(this.servicio.adjunto(this.data.cajaId, this.data.giroId, a.id), () => this.error.set(`No se pudo abrir ${a.nombreArchivo}.`));
+  }
+
+  subir(): void {
+    if (this.nuevos.length === 0) return;
+    this.ocupado.set(true);
+    this.error.set(null);
+    this.servicio.subirAdjuntos(this.data.cajaId, this.data.giroId, this.nuevos, 'Soporte').subscribe({
+      next: (g) => {
+        this.giro.set(g);
+        this.nuevos = [];
+        this.ocupado.set(false);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.ocupado.set(false);
+        this.error.set(mensaje(e, 'No se pudieron subir los archivos.'));
+      }
+    });
+  }
+
+  quitar(a: AdjuntoGiro): void {
+    this.ocupado.set(true);
+    this.error.set(null);
+    this.servicio.eliminarAdjunto(this.data.cajaId, this.data.giroId, a.id).subscribe({
+      next: (g) => {
+        this.giro.set(g);
+        this.porQuitar.set(null);
+        this.ocupado.set(false);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.ocupado.set(false);
+        this.error.set(mensaje(e, 'No se pudo quitar el archivo.'));
+      }
+    });
+  }
+
   imprimir(): void {
     abrirEnPestana(this.servicio.pdf(this.data.cajaId, this.data.giroId), () => this.error.set('No se pudo generar el PDF.'));
   }
 
-  verSoporte(): void {
-    abrirEnPestana(this.servicio.soporte(this.data.cajaId, this.data.giroId), () => this.error.set('No se pudo abrir el soporte.'));
-  }
 }

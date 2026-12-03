@@ -234,3 +234,84 @@
 .dlg__error-campo {
   color: var(--mat-sys-error);
 }
+
+// Varios archivos (2026-12-03)
+.dlg__archivos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.dlg__archivo-elegido {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.dlg__nombre-archivo {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dlg__grupo {
+  margin-top: 0.25rem;
+}
+
+.dlg__adjuntos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.5rem;
+    min-width: 0;
+  }
+}
+
+.dlg__adjunto {
+  max-width: 100%;
+  min-width: 0;
+}
+
+// Cuadre de la legalización: verde si cuadra, rojo si no.
+.dlg__cuadre {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+  font-variant-numeric: tabular-nums;
+
+  &--ok {
+    background: color-mix(in srgb, #2e7d32 14%, transparent);
+    color: var(--mat-sys-on-surface);
+
+    mat-icon {
+      color: #2e7d32;
+    }
+  }
+}
+
+// Campos con hint debajo (utilizado / vueltas): alineados por arriba, no por el centro.
+.dlg__fila--arriba {
+  align-items: flex-start;
+}
+
+.dlg__tamano {
+  white-space: nowrap;
+}

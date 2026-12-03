@@ -70,7 +70,14 @@
 
     <mat-tab-group (selectedIndexChange)="cambioPestana($event)" animationDuration="0ms">
       <!-- ============ Pendientes ============ -->
-      <mat-tab [label]="'Pendientes (' + pendientes().length + ')'">
+      <mat-tab [label]="'Pendientes (' + (c.girosAbiertos + c.girosConVueltaPendiente) + ')'">
+        <app-caja-filtros [filtros]="filtrosPendientes" [conceptos]="conceptos()" [opciones]="opcionesPendientes" (cambio)="cargarPendientes()" />
+        @if (pendientes(); as p) {
+          @if (conFiltros(filtrosPendientes)) {
+            <p class="caja__totales">{{ p.total }} giro(s) · Entregado <strong>{{ p.totalEntregado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
+              <span class="caja__tenue">(con los filtros aplicados)</span></p>
+          }
+        }
         <div class="caja__tabla-contenedor">
           <table class="caja__tabla">
             <thead>
@@ -79,6 +86,7 @@
                 <th>Estado</th>
                 <th>Persona</th>
                 <th>Concepto</th>
+                <th>Detalle</th>
                 <th class="numero">Entregado</th>
                 <th class="numero">Vuelta</th>
                 <th>Hace</th>
@@ -86,17 +94,23 @@
               </tr>
             </thead>
             <tbody>
-              @for (g of pendientes(); track g.id) {
+              @for (g of pendientes()?.giros ?? []; track g.id) {
                 <tr (click)="verGiro(g.id)" tabindex="0" (keydown.enter)="verGiro(g.id)" [class.caja__atrasado]="g.horasPendiente >= 24">
                   <td class="caja__numero">#{{ g.numero }}</td>
                   <td><span class="estado" [class]="'estado estado--' + g.estado">{{ estados[g.estado] }}</span></td>
                   <td>
                     <div>{{ g.beneficiario }}</div>
-                    @if (g.ordenesCompra.length) {
-                      <div class="caja__tenue">{{ g.ordenesCompra.join(', ') }}</div>
-                    }
+                    <div class="caja__tenue">C.C. {{ g.beneficiarioCedula }}</div>
                   </td>
                   <td>{{ g.concepto }}</td>
+                  <td class="caja__detalle">
+                    @if (g.ordenesCompra.length) { <div>{{ g.ordenesCompra.join(', ') }}</div> }
+                    @if (g.nota) { <div class="caja__tenue">{{ g.nota }}</div> }
+                    @if (g.notaLegalizacion) { <div class="caja__tenue">Legalización: {{ g.notaLegalizacion }}</div> }
+                    @if (g.cantidadAdjuntos) {
+                      <div class="caja__adjuntos"><mat-icon>attach_file</mat-icon>{{ g.cantidadAdjuntos }} soporte(s)</div>
+                    }
+                  </td>
                   <td class="numero">{{ g.valorEntregado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
                   <td class="numero">
                     @if (g.vueltaPendiente > 0) {
@@ -117,7 +131,11 @@
                   </td>
                 </tr>
               } @empty {
-                <tr class="caja__vacio"><td colspan="8">No hay giros pendientes: todo está legalizado y sin vueltas por recibir.</td></tr>
+                @if (pendientes() !== null) {
+                  <tr class="caja__vacio"><td colspan="9">
+                    {{ conFiltros(filtrosPendientes) ? 'Ningún giro pendiente coincide con los filtros.' : 'No hay giros pendientes: todo está legalizado y sin vueltas por recibir.' }}
+                  </td></tr>
+                }
               }
             </tbody>
           </table>
@@ -126,6 +144,11 @@
 
       <!-- ============ Todos los giros ============ -->
       <mat-tab label="Giros">
+        <app-caja-filtros [filtros]="filtrosGiros" [conceptos]="conceptos()" [opciones]="opcionesEstado" (cambio)="cargarTodos(1)" />
+        @if (todos(); as t) {
+          <p class="caja__totales">{{ t.total }} giro(s) · Entregado <strong>{{ t.totalEntregado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
+            <span class="caja__tenue">(sin anulados{{ conFiltros(filtrosGiros) ? ', con los filtros aplicados' : '' }})</span></p>
+        }
         <div class="caja__tabla-contenedor">
           <table class="caja__tabla">
             <thead>
@@ -135,24 +158,31 @@
                 <th>Estado</th>
                 <th>Persona</th>
                 <th>Concepto</th>
+                <th>Detalle</th>
                 <th class="numero">Entregado</th>
-                <th class="numero">Gastado</th>
+                <th class="numero">Utilizado</th>
                 <th>Girado por</th>
               </tr>
             </thead>
             <tbody>
-              @for (g of todos() ?? []; track g.id) {
+              @for (g of todos()?.giros ?? []; track g.id) {
                 <tr (click)="verGiro(g.id)" tabindex="0" (keydown.enter)="verGiro(g.id)">
                   <td class="caja__numero">#{{ g.numero }}</td>
                   <td>{{ g.fecha | date: 'dd/MM/yyyy hh:mm a' }}</td>
                   <td><span class="estado" [class]="'estado estado--' + g.estado">{{ estados[g.estado] }}</span></td>
                   <td>
                     <div>{{ g.beneficiario }}</div>
-                    @if (g.ordenesCompra.length) {
-                      <div class="caja__tenue">{{ g.ordenesCompra.join(', ') }}</div>
-                    }
+                    <div class="caja__tenue">C.C. {{ g.beneficiarioCedula }}</div>
                   </td>
                   <td>{{ g.concepto }}</td>
+                  <td class="caja__detalle">
+                    @if (g.ordenesCompra.length) { <div>{{ g.ordenesCompra.join(', ') }}</div> }
+                    @if (g.nota) { <div class="caja__tenue">{{ g.nota }}</div> }
+                    @if (g.notaLegalizacion) { <div class="caja__tenue">Legalización: {{ g.notaLegalizacion }}</div> }
+                    @if (g.cantidadAdjuntos) {
+                      <div class="caja__adjuntos"><mat-icon>attach_file</mat-icon>{{ g.cantidadAdjuntos }} soporte(s)</div>
+                    }
+                  </td>
                   <td class="numero">{{ g.valorEntregado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
                   <td class="numero">
                     @if (g.valorLegalizado !== null) {
@@ -165,41 +195,22 @@
                 </tr>
               } @empty {
                 @if (todos() !== null) {
-                  <tr class="caja__vacio"><td colspan="8">Todavía no hay giros.</td></tr>
+                  <tr class="caja__vacio"><td colspan="9">{{ conFiltros(filtrosGiros) ? 'Ningún giro coincide con los filtros.' : 'Todavía no hay giros.' }}</td></tr>
                 }
               }
             </tbody>
           </table>
         </div>
+        @if (todos(); as t) {
+          <app-paginador [total]="t.total" [pagina]="paginaGiros()" [tamano]="tamanoPagina" unidad="giros"
+            [cargando]="cargandoGiros()" (irA)="cargarTodos($event)" />
+        }
       </mat-tab>
 
       <!-- ============ Historial ============ -->
       <mat-tab label="Historial">
-        <div class="caja__filtros">
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Tipo</mat-label>
-            <mat-select [(ngModel)]="filtroTipo" (selectionChange)="cargarHistorial(1)">
-              <mat-option value="">Todos</mat-option>
-              @for (t of tiposFiltro; track t) {
-                <mat-option [value]="t">{{ tipos[t] }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Desde</mat-label>
-            <input matInput type="date" [(ngModel)]="filtroDesde" (change)="cargarHistorial(1)" />
-          </mat-form-field>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Hasta</mat-label>
-            <input matInput type="date" [(ngModel)]="filtroHasta" (change)="cargarHistorial(1)" />
-          </mat-form-field>
-          <mat-form-field appearance="outline" class="caja__buscar" subscriptSizing="dynamic">
-            <mat-label>Persona, cédula, OC o nota</mat-label>
-            <input matInput [(ngModel)]="filtroTexto" (keydown.enter)="cargarHistorial(1)" />
-            <mat-icon matSuffix>search</mat-icon>
-          </mat-form-field>
-          <button mat-button (click)="limpiarFiltros()">Limpiar</button>
-        </div>
+        <app-caja-filtros [filtros]="filtrosHistorial" [conceptos]="conceptos()" [opciones]="opcionesTipo" etiquetaOpcion="Movimiento"
+          (cambio)="cargarHistorial(1)" />
 
         @if (historial(); as h) {
           <p class="caja__totales">

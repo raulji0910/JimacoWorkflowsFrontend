@@ -8,9 +8,11 @@ import {
   CajaResumen,
   ConceptoCaja,
   CrearGiro,
+  EtapaAdjuntoGiro,
+  FiltroGiros,
   FiltroHistorial,
   Giro,
-  GiroResumen,
+  GirosPagina,
   GuardarBeneficiario,
   HistorialCaja,
   MovimientoCaja,
@@ -75,19 +77,23 @@ export class CajaService {
   }
 
   historial(cajaId: number, filtro: FiltroHistorial): Observable<HistorialCaja> {
+    return this.http.get<HistorialCaja>(`${this.baseUrl}/${cajaId}/movimientos`, { params: this.parametros(filtro) });
+  }
+
+  private parametros(filtro: object): HttpParams {
     let params = new HttpParams();
     for (const [clave, valor] of Object.entries(filtro)) {
       if (valor !== null && valor !== undefined && valor !== '') params = params.set(clave, String(valor));
     }
-    return this.http.get<HistorialCaja>(`${this.baseUrl}/${cajaId}/movimientos`, { params });
+    return params;
   }
 
   ordenesPendientes(cajaId: number): Observable<OrdenCompraPendientePago[]> {
     return this.http.get<OrdenCompraPendientePago[]>(`${this.baseUrl}/${cajaId}/ordenes-pendientes`);
   }
 
-  giros(cajaId: number, soloPendientes: boolean): Observable<GiroResumen[]> {
-    return this.http.get<GiroResumen[]>(`${this.baseUrl}/${cajaId}/giros`, { params: { soloPendientes } });
+  giros(cajaId: number, filtro: FiltroGiros): Observable<GirosPagina> {
+    return this.http.get<GirosPagina>(`${this.baseUrl}/${cajaId}/giros`, { params: this.parametros(filtro) });
   }
 
   giro(cajaId: number, giroId: number): Observable<Giro> {
@@ -98,8 +104,9 @@ export class CajaService {
     return this.http.post<Giro>(`${this.baseUrl}/${cajaId}/giros`, dto);
   }
 
-  legalizar(cajaId: number, giroId: number, valorGastado: number, nota: string | null): Observable<Giro> {
-    return this.http.post<Giro>(`${this.baseUrl}/${cajaId}/giros/${giroId}/legalizar`, { valorGastado, nota });
+  /** Legalización cuadrada: utilizado + vueltas tiene que dar exacto lo girado (el servidor lo vuelve a validar). */
+  legalizar(cajaId: number, giroId: number, valorGastado: number, valorVueltas: number, nota: string | null): Observable<Giro> {
+    return this.http.post<Giro>(`${this.baseUrl}/${cajaId}/giros/${giroId}/legalizar`, { valorGastado, valorVueltas, nota });
   }
 
   recibirVuelta(cajaId: number, giroId: number, valor: number, nota: string | null): Observable<Giro> {
@@ -110,14 +117,20 @@ export class CajaService {
     return this.http.post<Giro>(`${this.baseUrl}/${cajaId}/giros/${giroId}/anular`, { motivo });
   }
 
-  subirSoporte(cajaId: number, giroId: number, archivo: File): Observable<Giro> {
+  /** Varias fotos y/o archivos de una vez (máx. 10, 15 MB cada uno). */
+  subirAdjuntos(cajaId: number, giroId: number, archivos: File[], etapa: EtapaAdjuntoGiro): Observable<Giro> {
     const form = new FormData();
-    form.append('archivo', archivo, archivo.name);
-    return this.http.post<Giro>(`${this.baseUrl}/${cajaId}/giros/${giroId}/soporte`, form);
+    for (const archivo of archivos) form.append('archivos', archivo, archivo.name);
+    form.append('etapa', etapa);
+    return this.http.post<Giro>(`${this.baseUrl}/${cajaId}/giros/${giroId}/adjuntos`, form);
   }
 
-  soporte(cajaId: number, giroId: number): Observable<Blob> {
-    return this.http.get(`${this.baseUrl}/${cajaId}/giros/${giroId}/soporte`, { responseType: 'blob' });
+  adjunto(cajaId: number, giroId: number, adjuntoId: number): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/${cajaId}/giros/${giroId}/adjuntos/${adjuntoId}`, { responseType: 'blob' });
+  }
+
+  eliminarAdjunto(cajaId: number, giroId: number, adjuntoId: number): Observable<Giro> {
+    return this.http.delete<Giro>(`${this.baseUrl}/${cajaId}/giros/${giroId}/adjuntos/${adjuntoId}`);
   }
 
   pdf(cajaId: number, giroId: number): Observable<Blob> {

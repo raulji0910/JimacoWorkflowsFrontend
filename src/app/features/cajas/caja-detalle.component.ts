@@ -21,8 +21,10 @@ import {
   ConceptoCaja,
   ETIQUETA_ESTADO_GIRO,
   ETIQUETA_MOVIMIENTO,
+  EstadoGiroCaja,
   Giro,
   GiroResumen,
+  GirosPagina,
   HistorialCaja,
   MovimientoCaja,
   TipoMovimientoCaja
@@ -31,18 +33,21 @@ import { PaginadorComponent } from '../../shared/paginador.component';
 import {
   AccionGiro,
   GiroDetalleDialogComponent,
+  LegalizarGiroDialogComponent,
+  LegalizarGiroData,
   NuevoGiroDialogComponent,
   ValorCajaDialogComponent,
   ValorDialogData,
   ValorDialogResultado
 } from './caja-dialogos';
+import { CajaFiltrosComponent, FILTROS_VACIOS, FiltrosCaja, rangoUtc } from './caja-filtros.component';
 
 // Cajas menores (2026-11-27): saldo en tiempo real, giros pendientes, historial y (administrador) configuración.
 @Component({
   selector: 'app-caja-detalle',
   standalone: true,
   imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink, MatButtonModule, MatIconModule, MatTabsModule, MatFormFieldModule,
-    MatInputModule, MatSelectModule, MatSlideToggleModule, MatTooltipModule, PaginadorComponent, InputMilesDirective],
+    MatInputModule, MatSelectModule, MatSlideToggleModule, MatTooltipModule, PaginadorComponent, InputMilesDirective, CajaFiltrosComponent],
   templateUrl: './caja-detalle.component.html',
   styleUrls: ['./caja-detalle.component.scss', './caja-dialogos.scss']
 })
@@ -54,24 +59,29 @@ export class CajaDetalleComponent implements OnInit {
 
   readonly estados = ETIQUETA_ESTADO_GIRO;
   readonly tipos = ETIQUETA_MOVIMIENTO;
-  readonly tiposFiltro = Object.keys(ETIQUETA_MOVIMIENTO) as TipoMovimientoCaja[];
   readonly tamanoPagina = 50;
+
+  // Opciones del segundo filtro de cada pestaña (tipo de movimiento o estado del giro).
+  readonly opcionesTipo = (Object.keys(ETIQUETA_MOVIMIENTO) as TipoMovimientoCaja[]).map((t) => ({ valor: t, etiqueta: ETIQUETA_MOVIMIENTO[t] }));
+  readonly opcionesPendientes = (['Abierto', 'VueltaPendiente'] as EstadoGiroCaja[]).map((e) => ({ valor: e, etiqueta: ETIQUETA_ESTADO_GIRO[e] }));
+  readonly opcionesEstado = (Object.keys(ETIQUETA_ESTADO_GIRO) as EstadoGiroCaja[]).map((e) => ({ valor: e, etiqueta: ETIQUETA_ESTADO_GIRO[e] }));
 
   readonly caja = signal<CajaResumen | null>(null);
   readonly error = signal<string | null>(null);
-  readonly pendientes = signal<GiroResumen[]>([]);
-  readonly todos = signal<GiroResumen[] | null>(null);
+  readonly pendientes = signal<GirosPagina | null>(null);
+  readonly todos = signal<GirosPagina | null>(null);
   readonly historial = signal<HistorialCaja | null>(null);
   readonly conceptos = signal<ConceptoCaja[]>([]);
   readonly cargandoHistorial = signal(false);
+  readonly cargandoGiros = signal(false);
   readonly pagina = signal(1);
+  readonly paginaGiros = signal(1);
   readonly esAdmin = computed(() => this.caja()?.esAdministrador ?? false);
 
-  // Filtros del historial
-  filtroTipo: TipoMovimientoCaja | '' = '';
-  filtroTexto = '';
-  filtroDesde = '';
-  filtroHasta = '';
+  // Filtros de cada pestaña (2026-12-03: los tres con la misma barra de búsqueda).
+  readonly filtrosPendientes: FiltrosCaja = { ...FILTROS_VACIOS };
+  readonly filtrosGiros: FiltrosCaja = { ...FILTROS_VACIOS };
+  readonly filtrosHistorial: FiltrosCaja = { ...FILTROS_VACIOS };
 
   // Configuración
   tope: number | null = 0;
@@ -94,7 +104,7 @@ export class CajaDetalleComponent implements OnInit {
       },
       error: (e: HttpErrorResponse) => this.error.set(e.error?.mensaje ?? 'No se pudo cargar la caja.')
     });
-    this.servicio.giros(this.cajaId, true).subscribe({ next: (g) => this.pendientes.set(g) });
+    this.cargarPendientes();
     if (this.todos() !== null) this.cargarTodos();
     if (this.historial() !== null) this.cargarHistorial();
   }
@@ -104,20 +114,53 @@ export class CajaDetalleComponent implements OnInit {
     if (indice === 2 && this.historial() === null) this.cargarHistorial();
   }
 
-  cargarTodos(): void {
-    this.servicio.giros(this.cajaId, false).subscribe({ next: (g) => this.todos.set(g) });
+  /** Pendientes: todos los que coinciden (no se paginan; son los que hay que mover hoy). */
+  cargarPendientes(): void {
+    const f = this.filtrosPendientes;
+    this.servicio
+      .giros(this.cajaId, {
+        soloPendientes: true,
+        estado: (f.opcion || null) as EstadoGiroCaja | null,
+        conceptoId: f.conceptoId,
+        texto: f.texto.trim() || null,
+        ...rangoUtc(f),
+        tamanoPagina: 1000
+      })
+      .subscribe({ next: (g) => this.pendientes.set(g) });
+  }
+
+  cargarTodos(pagina = this.paginaGiros()): void {
+    const f = this.filtrosGiros;
+    this.paginaGiros.set(pagina);
+    this.cargandoGiros.set(true);
+    this.servicio
+      .giros(this.cajaId, {
+        estado: (f.opcion || null) as EstadoGiroCaja | null,
+        conceptoId: f.conceptoId,
+        texto: f.texto.trim() || null,
+        ...rangoUtc(f),
+        pagina,
+        tamanoPagina: this.tamanoPagina
+      })
+      .subscribe({
+        next: (g) => {
+          this.todos.set(g);
+          this.cargandoGiros.set(false);
+        },
+        error: () => this.cargandoGiros.set(false)
+      });
   }
 
   cargarHistorial(pagina = this.pagina()): void {
+    const f = this.filtrosHistorial;
     this.pagina.set(pagina);
     this.cargandoHistorial.set(true);
     this.servicio
       .historial(this.cajaId, {
-        tipo: this.filtroTipo || null,
-        texto: this.filtroTexto.trim() || null,
-        // Días completos en hora de Colombia (UTC-5).
-        desde: this.filtroDesde ? `${this.filtroDesde}T05:00:00Z` : null,
-        hasta: this.filtroHasta ? this.diaSiguienteUtc(this.filtroHasta) : null,
+        tipo: (f.opcion || null) as TipoMovimientoCaja | null,
+        conceptoId: f.conceptoId,
+        texto: f.texto.trim() || null,
+        ...rangoUtc(f),
         pagina,
         tamanoPagina: this.tamanoPagina
       })
@@ -130,12 +173,9 @@ export class CajaDetalleComponent implements OnInit {
       });
   }
 
-  limpiarFiltros(): void {
-    this.filtroTipo = '';
-    this.filtroTexto = '';
-    this.filtroDesde = '';
-    this.filtroHasta = '';
-    this.cargarHistorial(1);
+  /** Hay algún filtro escrito en esa pestaña (para decir "con los filtros" en vez de "no hay"). */
+  conFiltros(f: FiltrosCaja): boolean {
+    return !!(f.opcion || f.conceptoId || f.desde || f.hasta || f.texto.trim());
   }
 
   // ---------------- Acciones ----------------
@@ -200,22 +240,16 @@ export class CajaDetalleComponent implements OnInit {
       .afterClosed()
       .subscribe((accion?: AccionGiro) => {
         if (accion) this.accionGiro(giroId, accion);
+        // Pudo agregar o quitar soportes: se refresca el conteo de archivos.
+        else this.recargar();
       });
   }
 
   accionGiro(giroId: number, accion: AccionGiro): void {
-    const giro = [...this.pendientes(), ...(this.todos() ?? [])].find((g) => g.id === giroId);
+    const giro = [...(this.pendientes()?.giros ?? []), ...(this.todos()?.giros ?? [])].find((g) => g.id === giroId);
     switch (accion) {
       case 'legalizar':
-        this.pedir({
-          titulo: `Legalizar giro #${giro?.numero ?? ''}`,
-          descripcion: giro ? `Se entregaron $${this.miles(giro.valorEntregado)} a ${giro.beneficiario}. Si gastó menos, queda vuelta pendiente; si gastó más, se le reintegra la diferencia.` : undefined,
-          etiquetaValor: 'Valor gastado',
-          valorInicial: giro?.valorEntregado ?? null,
-          etiquetaNota: 'Nota (en qué se gastó)',
-          textoBoton: 'Legalizar',
-          permiteArchivo: true
-        }, (r) => this.servicio.legalizar(this.cajaId, giroId, r.valor ?? 0, r.nota), 'Giro legalizado.', undefined, (r) => r.archivo ? giroId : null);
+        this.legalizar(giroId, giro);
         break;
       case 'vuelta':
         this.pedir({
@@ -237,16 +271,29 @@ export class CajaDetalleComponent implements OnInit {
           peligro: true
         }, (r) => this.servicio.anularGiro(this.cajaId, giroId, r.nota ?? ''), 'Giro anulado.');
         break;
-      case 'soporte':
-        this.pedir({
-          titulo: `Soporte del giro #${giro?.numero ?? ''}`,
-          descripcion: 'Foto o PDF de la factura o recibo. Si ya tenía uno, se reemplaza.',
-          textoBoton: 'Subir',
-          permiteArchivo: true,
-          archivoObligatorio: true
-        }, null, null, undefined, () => giroId);
-        break;
     }
+  }
+
+  /** Legalización cuadrada: utilizado + vueltas = girado (si no cuadra, no deja). */
+  private legalizar(giroId: number, resumen?: GiroResumen): void {
+    const abrir = (data: LegalizarGiroData) =>
+      this.dialog
+        .open(LegalizarGiroDialogComponent, { data, width: '560px', maxWidth: '95vw' })
+        .afterClosed()
+        .subscribe((giro?: Giro) => {
+          if (!giro) return;
+          this.avisar(`Giro #${giro.numero} legalizado y cerrado.` + (giro.valorVueltasRecibidas > 0 ? ` Vueltas: $${this.miles(giro.valorVueltasRecibidas)}.` : ''));
+          this.recargar();
+        });
+    if (resumen) {
+      abrir({ cajaId: this.cajaId, giroId, numero: resumen.numero, beneficiario: resumen.beneficiario, valorEntregado: resumen.valorEntregado });
+      return;
+    }
+    // Abierto desde el historial: el giro no está en las listas cargadas.
+    this.servicio.giro(this.cajaId, giroId).subscribe({
+      next: (g) => abrir({ cajaId: this.cajaId, giroId, numero: g.numero, beneficiario: g.beneficiario.nombre, valorEntregado: g.valorEntregado }),
+      error: (e: HttpErrorResponse) => this.avisar(e.error?.mensaje ?? 'No se pudo cargar el giro.')
+    });
   }
 
   // ---------------- Configuración ----------------
@@ -301,40 +348,22 @@ export class CajaDetalleComponent implements OnInit {
 
   // ---------------- Apoyo ----------------
 
-  /**
-   * Abre el diálogo de valor/motivo y, si se acepta, ejecuta la acción. Si el diálogo trae un archivo
-   * y <paramref name="giroConSoporte"/> devuelve un giro, sube el soporte después.
-   */
+  /** Abre el diálogo de valor/motivo y, si se acepta, ejecuta la acción. */
   private pedir(
     data: ValorDialogData,
-    accion: ((r: ValorDialogResultado) => Observable<unknown>) | null,
+    accion: (r: ValorDialogResultado) => Observable<unknown>,
     exito: string | null,
-    alTerminar?: (resultado: unknown) => void,
-    giroConSoporte?: (r: ValorDialogResultado) => number | null
+    alTerminar?: (resultado: unknown) => void
   ): void {
     this.dialog
       .open(ValorCajaDialogComponent, { data, width: '480px', maxWidth: '95vw' })
       .afterClosed()
       .subscribe((r?: ValorDialogResultado) => {
         if (!r) return;
-        const subirSoporte = () => {
-          const giroId = giroConSoporte?.(r);
-          if (giroId && r.archivo) {
-            this.servicio.subirSoporte(this.cajaId, giroId, r.archivo).subscribe({
-              next: () => this.avisar('Soporte guardado.'),
-              error: (e: HttpErrorResponse) => this.avisar(e.error?.mensaje ?? 'No se pudo subir el soporte.')
-            });
-          }
-        };
-        if (!accion) {
-          subirSoporte();
-          return;
-        }
         accion(r).subscribe({
           next: (resultado) => {
             if (exito) this.avisar(exito);
             alTerminar?.(resultado);
-            subirSoporte();
             this.recargar();
           },
           error: (e: HttpErrorResponse) => this.avisar(e.error?.mensaje ?? 'No se pudo completar la acción.')
@@ -350,9 +379,4 @@ export class CajaDetalleComponent implements OnInit {
     return Math.round(valor).toLocaleString('es-CO');
   }
 
-  private diaSiguienteUtc(dia: string): string {
-    const fecha = new Date(`${dia}T05:00:00Z`);
-    fecha.setUTCDate(fecha.getUTCDate() + 1);
-    return fecha.toISOString();
-  }
 }

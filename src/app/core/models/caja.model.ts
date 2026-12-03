@@ -3,6 +3,8 @@
 export type Empresa = 'Jimaco' | 'Ferrealiados';
 export type TipoMovimientoCaja = 'Recarga' | 'Giro' | 'Vuelta' | 'Reintegro' | 'Ajuste';
 export type EstadoGiroCaja = 'Abierto' | 'VueltaPendiente' | 'Cerrado' | 'Anulado';
+/** Soporte del giro (en cualquier momento) o de la legalización (facturas/recibos de lo utilizado). */
+export type EtapaAdjuntoGiro = 'Soporte' | 'Legalizacion';
 
 export interface CajaResumen {
   id: number;
@@ -84,6 +86,7 @@ export interface FiltroHistorial {
   desde?: string | null;
   hasta?: string | null;
   tipo?: TipoMovimientoCaja | null;
+  conceptoId?: number | null;
   texto?: string | null;
   incluirAnulados?: boolean;
   pagina?: number;
@@ -121,6 +124,37 @@ export interface GiroResumen {
   giradoPor: string;
   horasPendiente: number;
   ordenesCompra: string[];
+  nota: string | null;
+  notaLegalizacion: string | null;
+  cantidadAdjuntos: number;
+}
+
+/** Filtros de las pestañas Pendientes y Giros (los mismos del historial). */
+export interface FiltroGiros {
+  soloPendientes?: boolean;
+  estado?: EstadoGiroCaja | null;
+  conceptoId?: number | null;
+  desde?: string | null;
+  hasta?: string | null;
+  texto?: string | null;
+  pagina?: number;
+  tamanoPagina?: number;
+}
+
+export interface GirosPagina {
+  giros: GiroResumen[];
+  total: number;
+  totalEntregado: number;
+}
+
+export interface AdjuntoGiro {
+  id: number;
+  etapa: EtapaAdjuntoGiro;
+  nombreArchivo: string;
+  contentType: string;
+  tamanoBytes: number;
+  fecha: string;
+  subidoPor: string;
 }
 
 export interface Giro {
@@ -148,6 +182,7 @@ export interface Giro {
   motivoAnulacion: string | null;
   ordenesCompra: OrdenCompraGiro[];
   movimientos: MovimientoCaja[];
+  adjuntos: AdjuntoGiro[];
 }
 
 export interface CrearGiro {
