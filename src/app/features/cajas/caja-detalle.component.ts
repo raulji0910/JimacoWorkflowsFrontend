@@ -36,6 +36,7 @@ import {
   LegalizarGiroDialogComponent,
   LegalizarGiroData,
   NuevoGiroDialogComponent,
+  BaseGiro,
   ValorCajaDialogComponent,
   ValorDialogData,
   ValorDialogResultado
@@ -271,7 +272,56 @@ export class CajaDetalleComponent implements OnInit {
           peligro: true
         }, (r) => this.servicio.anularGiro(this.cajaId, giroId, r.nota ?? ''), 'Giro anulado.');
         break;
+      case 'corregir':
+        this.corregir(giroId);
+        break;
     }
+  }
+
+  /**
+   * 2026-12-03: valores mal ingresados. No se editan movimientos (el PDF firmado y los saldos del historial
+   * dejarían de cuadrar): se anula el giro con su motivo y se abre uno nuevo con los mismos datos.
+   */
+  private corregir(giroId: number): void {
+    this.servicio.giro(this.cajaId, giroId).subscribe({
+      next: (g) => {
+        const base: BaseGiro = {
+          numeroAnulado: g.numero,
+          beneficiario: g.beneficiario,
+          conceptoId: g.ordenesCompra.length ? null : g.concepto.id,
+          ordenesCompraIds: g.ordenesCompra.map((o) => o.instanciaDocumentoId),
+          nota: g.nota,
+          valor: g.valorEntregado
+        };
+        this.pedir({
+          titulo: `Corregir giro #${g.numero}`,
+          descripcion: `Se anula el giro #${g.numero} (el efectivo vuelve a la caja) y se abre un giro nuevo con los mismos datos para que pongas el valor correcto.`,
+          etiquetaNota: 'Qué estuvo mal (motivo de la anulación)',
+          notaObligatoria: true,
+          textoBoton: 'Anular y corregir',
+          peligro: true
+        }, (r) => this.servicio.anularGiro(this.cajaId, giroId, r.nota ?? ''), `Giro #${g.numero} anulado.`,
+        () => this.servicio.obtener(this.cajaId).subscribe({
+          next: (caja) => {
+            this.caja.set(caja);
+            this.dialog
+              // Sin foco en la persona (ya viene elegida): así no se despliega su lista encima del formulario.
+              .open(NuevoGiroDialogComponent, { data: { caja, conceptos: this.conceptos(), base }, width: '640px', maxWidth: '95vw', autoFocus: 'dialog' })
+              .afterClosed()
+              .subscribe((nuevo?: Giro) => {
+                this.recargar();
+                if (!nuevo) {
+                  this.avisar(`El giro #${g.numero} quedó anulado. Registra el correcto con "Nuevo giro".`);
+                  return;
+                }
+                this.avisar(`Giro #${nuevo.numero} registrado en lugar del #${g.numero}.`);
+                this.verGiro(nuevo.id);
+              });
+          }
+        }));
+      },
+      error: (e: HttpErrorResponse) => this.avisar(e.error?.mensaje ?? 'No se pudo cargar el giro.')
+    });
   }
 
   /**

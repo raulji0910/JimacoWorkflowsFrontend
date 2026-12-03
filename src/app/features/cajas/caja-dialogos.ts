@@ -146,6 +146,17 @@ export class SelectorArchivosComponent {
 export interface NuevoGiroData {
   caja: CajaResumen;
   conceptos: ConceptoCaja[];
+  /** "Corregir giro": datos del giro anulado para registrarlo de nuevo (solo cambia el valor). */
+  base?: BaseGiro;
+}
+
+export interface BaseGiro {
+  numeroAnulado: number;
+  beneficiario: Beneficiario;
+  conceptoId: number | null;
+  ordenesCompraIds: number[];
+  nota: string | null;
+  valor: number;
 }
 
 @Component({
@@ -156,6 +167,12 @@ export interface NuevoGiroData {
   template: `
     <h2 mat-dialog-title>Nuevo giro — {{ data.caja.nombre }}</h2>
     <mat-dialog-content class="dlg">
+      @if (data.base; as b) {
+        <p class="dlg__aviso-correccion" role="status">
+          <mat-icon>edit_note</mat-icon>
+          <span>Corrección del giro #{{ b.numeroAnulado }} (ya anulado): revisa los datos y escribe el valor correcto.</span>
+        </p>
+      }
       <p class="dlg__disponible">
         Efectivo disponible: <strong>{{ data.caja.saldoActual | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
       </p>
@@ -402,7 +419,21 @@ export class NuevoGiroDialogComponent implements OnInit {
 
   ngOnInit(): void {
     this.busqueda$.next('');
-    this.servicio.ordenesPendientes(this.data.caja.id).subscribe({ next: (o) => this.ordenes.set(o) });
+    const base = this.data.base;
+    if (base) {
+      this.persona.set(base.beneficiario);
+      this.textoPersona = base.beneficiario.nombre;
+      if (base.conceptoId !== null && this.conceptosManuales().some((c) => c.id === base.conceptoId)) this.conceptoId = base.conceptoId;
+      this.nota = base.nota ?? '';
+      this.valor = base.valor;
+    }
+    this.servicio.ordenesPendientes(this.data.caja.id).subscribe({
+      next: (o) => {
+        this.ordenes.set(o);
+        // Las OC del giro anulado vuelven a quedar libres: se marcan de una vez.
+        if (base?.ordenesCompraIds.length) this.elegidas.set(new Set(base.ordenesCompraIds.filter((id) => o.some((x) => x.instanciaDocumentoId === id))));
+      }
+    });
   }
 
   nombrePersona = (p: Beneficiario | string | null): string => (typeof p === 'string' ? p : (p?.nombre ?? ''));
@@ -809,7 +840,7 @@ export interface GiroDetalleData {
   esAdministrador: boolean;
 }
 
-export type AccionGiro = 'legalizar' | 'vuelta' | 'anular';
+export type AccionGiro = 'legalizar' | 'vuelta' | 'anular' | 'corregir';
 
 @Component({
   selector: 'app-giro-detalle-dialog',
@@ -909,8 +940,10 @@ export type AccionGiro = 'legalizar' | 'vuelta' | 'anular';
       <mat-dialog-actions class="dlg__acciones">
         <button mat-stroked-button (click)="imprimir()"><mat-icon>print</mat-icon> Imprimir para firmar</button>
         <span class="dlg__espacio"></span>
-        @if (data.esAdministrador && (g.estado === 'Abierto' || (g.estado !== 'Anulado' && g.valorVueltasRecibidas === 0))) {
+        @if (data.esAdministrador && g.estado !== 'Anulado') {
           <button mat-button class="dlg__peligro-texto" (click)="ref.close('anular')">Anular</button>
+          <button mat-stroked-button (click)="ref.close('corregir')"
+            title="Anula este giro y abre uno nuevo con los mismos datos para poner el valor correcto">Corregir giro</button>
         }
         @if (g.estado === 'Abierto') {
           <button mat-flat-button (click)="ref.close('legalizar')">Legalizar</button>
