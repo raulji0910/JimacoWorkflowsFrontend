@@ -686,7 +686,7 @@ export interface LegalizarGiroData {
         </p>
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>{{ hayDiferencia() ? 'Motivo de la diferencia con la OC (obligatorio)' : (esOc ? 'Nota (opcional)' : 'Nota (en qué se utilizó)') }}</mat-label>
+          <mat-label>{{ hayDiferencia() ? 'Motivo de la diferencia (obligatorio)' : (esOc ? 'Nota (opcional)' : 'Nota (en qué se utilizó)') }}</mat-label>
           <textarea matInput rows="2" [ngModel]="nota()" (ngModelChange)="nota.set($event)" name="nota" maxlength="500"></textarea>
         </mat-form-field>
 

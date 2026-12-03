@@ -79,7 +79,7 @@
           }
         }
         <div class="caja__tabla-contenedor">
-          <table class="caja__tabla">
+          <table class="caja__tabla caja__tabla--tarjetas caja__tabla--pendientes">
             <thead>
               <tr>
                 <th>Giro</th>
@@ -99,18 +99,18 @@
                   <td class="caja__numero">#{{ g.numero }}</td>
                   <td><span class="estado" [class]="'estado estado--' + g.estado">{{ estados[g.estado] }}</span></td>
                   <td>
-                    <div>{{ g.beneficiario }}</div>
-                    <div class="caja__tenue">C.C. {{ g.beneficiarioCedula }}</div>
+                    <div><div>{{ g.beneficiario }}</div>
+                    <div class="caja__tenue">C.C. {{ g.beneficiarioCedula }}</div></div>
                   </td>
                   <td>{{ g.concepto }}</td>
-                  <td class="caja__detalle">
+                  <td class="caja__detalle"><div>
                     @if (g.ordenesCompra.length) { <div>{{ g.ordenesCompra.join(', ') }}</div> }
                     @if (g.nota) { <div class="caja__tenue">{{ g.nota }}</div> }
                     @if (g.notaLegalizacion) { <div class="caja__tenue">Legalización: {{ g.notaLegalizacion }}</div> }
                     @if (g.cantidadAdjuntos) {
                       <div class="caja__adjuntos"><mat-icon>attach_file</mat-icon>{{ g.cantidadAdjuntos }} soporte(s)</div>
                     }
-                  </td>
+                  </div></td>
                   <td class="numero">{{ g.valorEntregado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
                   <td class="numero">
                     @if (g.vueltaPendiente > 0) {
@@ -156,7 +156,7 @@
             <span class="caja__tenue">(sin anulados{{ conFiltros(filtrosGiros) ? ', con los filtros aplicados' : '' }})</span></p>
         }
         <div class="caja__tabla-contenedor">
-          <table class="caja__tabla">
+          <table class="caja__tabla caja__tabla--tarjetas caja__tabla--giros">
             <thead>
               <tr>
                 <th>Giro</th>
@@ -177,18 +177,18 @@
                   <td>{{ g.fecha | date: 'dd/MM/yyyy hh:mm a' }}</td>
                   <td><span class="estado" [class]="'estado estado--' + g.estado">{{ estados[g.estado] }}</span></td>
                   <td>
-                    <div>{{ g.beneficiario }}</div>
-                    <div class="caja__tenue">C.C. {{ g.beneficiarioCedula }}</div>
+                    <div><div>{{ g.beneficiario }}</div>
+                    <div class="caja__tenue">C.C. {{ g.beneficiarioCedula }}</div></div>
                   </td>
                   <td>{{ g.concepto }}</td>
-                  <td class="caja__detalle">
+                  <td class="caja__detalle"><div>
                     @if (g.ordenesCompra.length) { <div>{{ g.ordenesCompra.join(', ') }}</div> }
                     @if (g.nota) { <div class="caja__tenue">{{ g.nota }}</div> }
                     @if (g.notaLegalizacion) { <div class="caja__tenue">Legalización: {{ g.notaLegalizacion }}</div> }
                     @if (g.cantidadAdjuntos) {
                       <div class="caja__adjuntos"><mat-icon>attach_file</mat-icon>{{ g.cantidadAdjuntos }} soporte(s)</div>
                     }
-                  </td>
+                  </div></td>
                   <td class="numero">{{ g.valorEntregado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
                   <td class="numero">
                     @if (g.valorLegalizado !== null) {
@@ -225,7 +225,7 @@
             <span class="caja__tenue">(sin anulados, con los filtros aplicados)</span>
           </p>
           <div class="caja__tabla-contenedor">
-            <table class="caja__tabla">
+            <table class="caja__tabla caja__tabla--tarjetas caja__tabla--historial">
               <thead>
                 <tr>
                   <th>Fecha</th>
@@ -241,11 +241,11 @@
                 @for (m of h.movimientos; track m.id) {
                   <tr [class.caja__anulado]="m.anulado" (click)="m.giroId && verGiro(m.giroId)" [class.caja__sin-clic]="!m.giroId">
                     <td>{{ m.fecha | date: 'dd/MM/yyyy hh:mm a' }}</td>
-                    <td>
+                    <td><span>
                       {{ tipos[m.tipo] }}
                       @if (m.giroNumero) { <span class="caja__tenue">#{{ m.giroNumero }}</span> }
-                    </td>
-                    <td>
+                    </span></td>
+                    <td><div>
                       @if (m.beneficiario) {
                         <div>{{ m.beneficiario }} · {{ m.concepto }}</div>
                       }
@@ -255,7 +255,7 @@
                       @if (m.anulado) {
                         <div class="caja__error-texto">Anulado por {{ m.anuladoPor }}: {{ m.motivoAnulacion }}</div>
                       }
-                    </td>
+                    </div></td>
                     <td class="numero" [class.caja__entra]="m.valor > 0" [class.caja__sale]="m.valor < 0">
                       {{ m.valor > 0 ? '+' : '' }}{{ m.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
                     </td>

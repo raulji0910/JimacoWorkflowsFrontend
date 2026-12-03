@@ -79,7 +79,11 @@ export function rangoUtc(f: FiltrosCaja): { desde: string | null; hasta: string 
     .caja__filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 0.75rem; }
     .caja__filtros mat-form-field { flex: 0 1 11rem; min-width: 0; }
     .caja__filtros .caja__buscar { flex: 1 1 16rem; }
-    @media (max-width: 600px) { .caja__filtros mat-form-field, .caja__filtros .caja__buscar { flex: 1 1 100%; } }
+    @media (max-width: 600px) {
+      .caja__filtros { gap: 0.5rem; }
+      .caja__filtros mat-form-field { flex: 1 1 calc(50% - 0.25rem); }
+      .caja__filtros .caja__buscar { flex: 1 1 100%; }
+    }
   `]
 })
 export class CajaFiltrosComponent {
