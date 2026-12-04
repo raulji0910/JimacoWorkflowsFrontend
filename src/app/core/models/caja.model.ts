@@ -195,6 +195,14 @@ export interface Giro {
   adjuntos: AdjuntoGiro[];
   /** El usuario puede anular/corregir este giro (administrador, o quien lo giró dentro del plazo). */
   puedeAnular: boolean;
+  /** Plata del giro de OC usada en algo que no es de las OC. */
+  otrosGastos: OtroGastoGiro[] | null;
+}
+
+export interface OtroGastoGiro {
+  conceptoCajaId: number;
+  concepto: string;
+  valor: number;
 }
 
 export interface CrearGiro {

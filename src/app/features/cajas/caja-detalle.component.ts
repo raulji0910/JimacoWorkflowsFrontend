@@ -349,7 +349,8 @@ export class CajaDetalleComponent implements OnInit {
       next: (g) => abrir({
         cajaId: this.cajaId, giroId, numero: g.numero, beneficiario: g.beneficiario.nombre, valorEntregado: g.valorEntregado,
         ordenesCompra: g.estado === 'VueltaPendiente' ? g.ordenesCompra : undefined,
-        vueltasRecibidas: g.estado === 'VueltaPendiente' ? g.valorVueltasRecibidas : undefined
+        vueltasRecibidas: g.estado === 'VueltaPendiente' ? g.valorVueltasRecibidas : undefined,
+        conceptos: this.conceptos()
       }),
       error: (e: HttpErrorResponse) => this.avisar(e.error?.mensaje ?? 'No se pudo cargar el giro.')
     });

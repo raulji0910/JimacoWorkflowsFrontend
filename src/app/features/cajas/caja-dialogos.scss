@@ -353,3 +353,40 @@
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
 }
+
+// Otros gastos del giro de OC (2026-12-04).
+.dlg__otro-gasto {
+  align-items: center;
+}
+
+.dlg__agregar-gasto {
+  align-self: flex-start;
+}
+
+.dlg__cuadre {
+  flex-wrap: wrap;
+  align-items: center;
+
+  > span {
+    flex: 1 1 14rem;
+  }
+}
+
+.dlg__usar-gasto {
+  margin-left: auto;
+}
+
+@media (max-width: 600px) {
+  .dlg__otro-gasto {
+    flex-wrap: wrap;
+
+    .dlg__crece {
+      flex: 1 1 100%;
+    }
+
+    // Valor y el botón de quitar en la misma línea.
+    .dlg__pagado {
+      flex: 1 1 0;
+    }
+  }
+}

@@ -641,6 +641,13 @@ export interface LegalizarGiroData {
   ordenesCompra?: OrdenCompraGiro[];
   /** Vueltas ya recibidas del giro de OC (con "Recibir vuelta"). */
   vueltasRecibidas?: number;
+  /** Conceptos de la caja para los gastos que no son de las OC. */
+  conceptos?: ConceptoCaja[];
+}
+
+interface FilaOtroGasto {
+  conceptoId: number | null;
+  valor: number | null;
 }
 
 /**
@@ -655,7 +662,7 @@ export interface LegalizarGiroData {
 @Component({
   selector: 'app-legalizar-giro-dialog',
   standalone: true,
-  imports: [CurrencyPipe, FormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatIconModule,
+  imports: [CurrencyPipe, FormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule,
     InputMilesDirective, SelectorArchivosComponent],
   template: `
     <h2 mat-dialog-title>Legalizar giro #{{ data.numero }}</h2>
@@ -687,6 +694,28 @@ export interface LegalizarGiroData {
               </mat-form-field>
             </div>
           }
+          @if (otros().length) {
+            <p class="dlg__subtitulo">Otros gastos (no son de las OC)</p>
+            @for (gasto of otros(); track $index; let j = $index) {
+              <div class="dlg__fila dlg__fila--arriba dlg__otro-gasto">
+                <mat-form-field appearance="outline" class="dlg__crece" subscriptSizing="dynamic">
+                  <mat-label>Concepto</mat-label>
+                  <mat-select [ngModel]="gasto.conceptoId" (ngModelChange)="cambiarOtro(j, { conceptoId: $event })" [name]="'otroConcepto' + j">
+                    @for (k of conceptosGasto; track k.id) {
+                      <mat-option [value]="k.id">{{ k.nombre }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                <mat-form-field appearance="outline" class="dlg__pagado" subscriptSizing="dynamic">
+                  <mat-label>Valor</mat-label>
+                  <span matTextPrefix>$&nbsp;</span>
+                  <input matInput appMiles [ngModel]="gasto.valor" (ngModelChange)="cambiarOtro(j, { valor: $event })" [name]="'otroValor' + j" />
+                </mat-form-field>
+                <button mat-icon-button type="button" (click)="quitarOtro(j)" [attr.aria-label]="'Quitar gasto ' + (j + 1)"><mat-icon>delete_outline</mat-icon></button>
+              </div>
+            }
+          }
+          <button mat-button type="button" class="dlg__agregar-gasto" (click)="agregarOtro(null)"><mat-icon>add</mat-icon> Otro gasto</button>
           <div class="dlg__fila dlg__fila--arriba">
             <mat-form-field appearance="outline" class="dlg__crece" subscriptSizing="dynamic">
               <mat-label>Vueltas que entrega ahora</mat-label>
@@ -711,15 +740,20 @@ export interface LegalizarGiroData {
           </div>
         }
 
-        <p class="dlg__cuadre" [class.dlg__cuadre--ok]="cuadre().ok" role="status">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ notaObligatoria() ? 'Motivo: en qué se usó y por qué cambió (obligatorio)' : (esOc ? 'Nota (opcional)' : 'Nota (en qué se utilizó)') }}</mat-label>
+          <textarea matInput rows="2" [ngModel]="nota()" (ngModelChange)="nota.set($event)" name="nota" maxlength="500" #campoNota></textarea>
+        </mat-form-field>
+
+        <div class="dlg__cuadre" [class.dlg__cuadre--ok]="cuadre().ok" role="status">
           <mat-icon>{{ cuadre().ok ? 'check_circle' : 'error' }}</mat-icon>
           <span>{{ cuadre().texto }}</span>
-        </p>
-
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>{{ hayDiferencia() ? 'Motivo de la diferencia (obligatorio)' : (esOc ? 'Nota (opcional)' : 'Nota (en qué se utilizó)') }}</mat-label>
-          <textarea matInput rows="2" [ngModel]="nota()" (ngModelChange)="nota.set($event)" name="nota" maxlength="500"></textarea>
-        </mat-form-field>
+          @if (esOc && faltan() > 0) {
+            <button mat-stroked-button type="button" class="dlg__usar-gasto" (click)="agregarOtro(faltan())">
+              Se usó en otro gasto ({{ faltan() | currency: 'COP' : 'symbol-narrow' : '1.0-0' }})
+            </button>
+          }
+        </div>
 
         <app-selector-archivos [(archivos)]="archivos" etiqueta="Fotos de facturas o recibos" />
       }
@@ -761,6 +795,33 @@ export class LegalizarGiroDialogComponent {
   /** Las OC de WO traen centavos: lo pagado va al peso y solo es diferencia si cambia el peso. */
   readonly hayDiferencia = computed(() => this.ordenes.some((o, i) => this.pagos()[i] !== null && this.pagos()[i] !== Math.round(o.valor)));
 
+  /** Conceptos para los otros gastos: activos y que no sean el de pago de OC. */
+  readonly conceptosGasto = (this.data.conceptos ?? []).filter((k) => k.activo && !k.esPagoOrdenCompra);
+  /** 2026-12-04: plata del giro de OC usada en otra cosa; puede haber varios. */
+  readonly otros = signal<FilaOtroGasto[]>([]);
+  readonly totalOtros = computed(() => this.otros().reduce((s, g) => s + (g.valor ?? 0), 0));
+  readonly notaObligatoria = computed(() => this.hayDiferencia() || this.otros().length > 0);
+  /** Lo que falta para cuadrar (solo si ya están las vueltas y lo pagado); 0 si cuadra o sobra. */
+  readonly faltan = computed(() => {
+    const vueltas = this.vueltas();
+    const pagos = this.pagos();
+    if (vueltas === null || pagos.some((p) => p === null)) return 0;
+    const usado = pagos.reduce<number>((s, p) => s + (p ?? 0), 0) + this.totalOtros();
+    return Math.max(0, this.data.valorEntregado - usado - this.recibidas - vueltas);
+  });
+
+  agregarOtro(valor: number | null): void {
+    this.otros.update((l) => [...l, { conceptoId: this.conceptosGasto.length === 1 ? this.conceptosGasto[0].id : null, valor }]);
+  }
+
+  cambiarOtro(i: number, cambio: Partial<FilaOtroGasto>): void {
+    this.otros.update((l) => l.map((g, j) => (j === i ? { ...g, ...cambio } : g)));
+  }
+
+  quitarOtro(i: number): void {
+    this.otros.update((l) => l.filter((_, j) => j !== i));
+  }
+
   readonly cuadre = computed(() => {
     const girado = this.data.valorEntregado;
     const pesos = (v: number) => '$' + Math.round(v).toLocaleString('es-CO');
@@ -768,7 +829,9 @@ export class LegalizarGiroDialogComponent {
     if (this.esOc) {
       const pagos = this.pagos();
       if (pagos.some((p) => p === null || p <= 0)) return { ok: false, texto: 'Escribe lo pagado por cada OC.' };
-      utilizado = pagos.reduce<number>((s, p) => s + (p ?? 0), 0);
+      if (this.otros().some((g) => g.conceptoId === null || !g.valor || g.valor <= 0))
+        return { ok: false, texto: 'Completa el concepto y el valor de cada gasto adicional (o quítalo).' };
+      utilizado = pagos.reduce<number>((s, p) => s + (p ?? 0), 0) + this.totalOtros();
     } else {
       utilizado = this.utilizado();
       if (utilizado === null) return { ok: false, texto: 'Escribe el valor utilizado.' };
@@ -780,8 +843,13 @@ export class LegalizarGiroDialogComponent {
     const suma = utilizado + this.recibidas + vueltas;
     const ya = this.recibidas > 0 ? ` + ${pesos(this.recibidas)} ya devueltos` : '';
     if (suma === girado) {
-      if (this.hayDiferencia() && !this.nota().trim())
-        return { ok: false, texto: 'Lo pagado no es el valor de la OC: escribe el motivo de la diferencia en la nota.' };
+      if (this.notaObligatoria() && !this.nota().trim())
+        return {
+          ok: false,
+          texto: this.otros().length
+            ? 'Hay gastos que no son de las OC: escribe en el motivo en qué se usó esa plata.'
+            : 'Lo pagado no es el valor de la OC: escribe el motivo de la diferencia.'
+        };
       return { ok: true, texto: `Cuadra: ${pesos(utilizado)} utilizado${ya} + ${pesos(vueltas)} de vueltas = ${pesos(girado)}.` };
     }
     const diferencia = girado - suma;
@@ -803,10 +871,11 @@ export class LegalizarGiroDialogComponent {
     const vueltas = this.vueltas();
     if (!this.cuadre().ok || vueltas === null) return;
     const pagos = this.esOc ? this.ordenes.map((o, i) => ({ instanciaDocumentoId: o.instanciaDocumentoId, valorPagado: this.pagos()[i] ?? 0 })) : null;
-    const utilizado = pagos ? pagos.reduce((s, p) => s + p.valorPagado, 0) : this.utilizado() ?? 0;
+    const otros = this.esOc ? this.otros().map((g) => ({ conceptoCajaId: g.conceptoId ?? 0, valor: g.valor ?? 0 })) : null;
+    const utilizado = pagos ? pagos.reduce((s, p) => s + p.valorPagado, 0) + this.totalOtros() : this.utilizado() ?? 0;
     this.ocupado.set(true);
     this.error.set(null);
-    this.servicio.legalizar(this.data.cajaId, this.data.giroId, utilizado, vueltas, this.nota().trim() || null, pagos).subscribe({
+    this.servicio.legalizar(this.data.cajaId, this.data.giroId, utilizado, vueltas, this.nota().trim() || null, pagos, otros).subscribe({
       next: (giro) => {
         if (this.archivos.length === 0) {
           this.ref.close(giro);
@@ -865,6 +934,14 @@ export type AccionGiro = 'legalizar' | 'vuelta' | 'anular' | 'corregir';
                     → <strong>pagado {{ o.valorPagado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>&nbsp;<span class="dlg__diferencia">({{ abs(round(o.valorPagado) - round(o.valor)) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }} {{ o.valorPagado > o.valor ? 'de más' : 'de menos' }})&nbsp;</span>
                   }
                   <span class="dlg__tenue">({{ o.pasoActual ?? 'aprobada' }})</span></div>
+              }
+            </dd>
+          }
+          @if (g.otrosGastos?.length) {
+            <dt>Otros gastos</dt>
+            <dd>
+              @for (o of g.otrosGastos; track $index) {
+                <div>{{ o.concepto }} · {{ o.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</div>
               }
             </dd>
           }

@@ -108,8 +108,8 @@ export class CajaService {
   /** Legalización cuadrada: utilizado + vueltas tiene que dar exacto lo girado (el servidor lo vuelve a validar). */
   /** En un giro de OC van los pagos de cada OC y valorVueltas son las vueltas que entrega ahora. */
   legalizar(cajaId: number, giroId: number, valorGastado: number, valorVueltas: number, nota: string | null,
-    pagosOc: PagoOrdenCompra[] | null = null): Observable<Giro> {
-    return this.http.post<Giro>(`${this.baseUrl}/${cajaId}/giros/${giroId}/legalizar`, { valorGastado, valorVueltas, nota, pagosOc });
+    pagosOc: PagoOrdenCompra[] | null = null, otrosGastos: { conceptoCajaId: number; valor: number }[] | null = null): Observable<Giro> {
+    return this.http.post<Giro>(`${this.baseUrl}/${cajaId}/giros/${giroId}/legalizar`, { valorGastado, valorVueltas, nota, pagosOc, otrosGastos });
   }
 
   recibirVuelta(cajaId: number, giroId: number, valor: number, nota: string | null): Observable<Giro> {
