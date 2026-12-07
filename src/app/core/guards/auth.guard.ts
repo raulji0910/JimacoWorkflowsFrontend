@@ -105,6 +105,17 @@ export const puedeVerConciliacionGuard: CanActivateFn = () => {
   return false;
 };
 
+/** Facturas de proveedor (2026-12-07): quien concilia o quien aprueba las FCJ (Rol.PuedeContabilizarFacturasProveedor). */
+export const puedeVerFacturasProveedorGuard: CanActivateFn = () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+
+  if (authService.puedeVerConciliacion() || authService.puedeContabilizarFacturasProveedor()) return true;
+
+  router.navigate(['/pendientes']);
+  return false;
+};
+
 /** Menú Cotizaciones (2026-11-25) — rol "Crea cotizaciones" (ver Rol.PuedeCrearCotizaciones). */
 export const puedeCrearCotizacionesGuard: CanActivateFn = () => {
   const authService = inject(AuthService);

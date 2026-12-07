@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, adminGuard, puedeDevolverCualquierDocumentoGuard, puedeVerAlistamientoGuard, puedeVerAlistamientoFerrealiadosGuard, puedeVerCuentasPorPagarGuard, puedeVerPagosGuard, puedeVerSeguimientoPagosGuard, puedeVerConciliacionGuard, puedeCrearCotizacionesGuard, puedeVerCajasGuard } from './core/guards/auth.guard';
+import { authGuard, adminGuard, puedeDevolverCualquierDocumentoGuard, puedeVerAlistamientoGuard, puedeVerAlistamientoFerrealiadosGuard, puedeVerCuentasPorPagarGuard, puedeVerPagosGuard, puedeVerSeguimientoPagosGuard, puedeVerConciliacionGuard, puedeVerFacturasProveedorGuard, puedeCrearCotizacionesGuard, puedeVerCajasGuard } from './core/guards/auth.guard';
 import { cambiosSinGuardarGuard } from './core/guards/cambios-sin-guardar.guard';
 
 export const routes: Routes = [
@@ -104,7 +104,7 @@ export const routes: Routes = [
         // Facturas de proveedor automáticas: XML ↔ RPJ ↔ OC y la FCJ propuesta (2026-12-04, fase 1 sin grabar en WO).
         path: 'facturas-proveedor',
         loadComponent: () => import('./features/facturas-proveedor/facturas-proveedor.component').then((m) => m.FacturasProveedorComponent),
-        canActivate: [puedeVerConciliacionGuard]
+        canActivate: [puedeVerFacturasProveedorGuard]
       },
       {
         // Cotizaciones armadas en el portal y creadas en World Office (2026-11-25).
