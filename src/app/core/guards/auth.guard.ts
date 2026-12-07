@@ -105,13 +105,13 @@ export const puedeVerConciliacionGuard: CanActivateFn = () => {
   return false;
 };
 
-/** Facturas de proveedor (2026-12-07): quien concilia o quien aprueba las FCJ (Rol.PuedeContabilizarFacturasProveedor). */
+/** Facturas de proveedor (2026-12-07): quien aprueba las FCJ (Rol.PuedeContabilizarFacturasProveedor) y el administrador. */
 export const puedeVerFacturasProveedorGuard: CanActivateFn = () => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  // El administrador entra siempre (los parámetros están en esta pantalla; 2026-12-07, en producción no tenía otro permiso).
-  if (authService.esAdmin() || authService.puedeVerConciliacion() || authService.puedeContabilizarFacturasProveedor()) return true;
+  // Solo quien aprueba facturas de proveedor y el administrador (el rol Conciliador es solo para Conciliación).
+  if (authService.esAdmin() || authService.puedeContabilizarFacturasProveedor()) return true;
 
   router.navigate(['/pendientes']);
   return false;
