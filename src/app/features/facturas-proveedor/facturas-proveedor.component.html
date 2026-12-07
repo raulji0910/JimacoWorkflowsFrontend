@@ -14,6 +14,10 @@
           {{ b.ultimaSincronizacionRemisiones ? (b.ultimaSincronizacionRemisiones | date: 'dd/MM h:mm a') : 'Nunca' }}
         </span>
       }
+      <button mat-stroked-button (click)="abrirCargaDian()" matTooltip="Subir los ZIP o XML de facturas descargados de la DIAN (lo repetido se descarta)">
+        <mat-icon>upload_file</mat-icon>
+        Cargar ZIP DIAN
+      </button>
       @if (esAdmin) {
         <button mat-stroked-button (click)="parametros()" [disabled]="!bandeja()">
           <mat-icon>tune</mat-icon>

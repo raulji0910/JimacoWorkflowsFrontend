@@ -27,6 +27,7 @@ import {
 import { FacturaProveedorDetalleDialogComponent } from './factura-proveedor-detalle-dialog.component';
 import { ParametrosFacturasProveedorDialogComponent } from './parametros-facturas-proveedor-dialog.component';
 import { AprobarFacturasDialogComponent } from './aprobar-facturas-dialog.component';
+import { CargaDianDialogComponent } from '../conciliacion/carga-dian-dialog.component';
 
 type Filtro = EstadoFacturaAutomatica | 'RemisionesSinFactura' | 'Aprobadas';
 const ESTADOS_APROBADAS: EstadoFacturaAutomatica[] = ['PorCrear', 'CreadaEnWO', 'ErrorCreacion'];
@@ -375,6 +376,14 @@ export class FacturasProveedorComponent implements OnInit {
         this.snackBar.open(texto, 'Cerrar', { duration: r.rechazadas.length ? 12000 : 6000 });
         this.cargar(true);
       });
+  }
+
+  /** Mismo cargue de Conciliación (misma tabla de XML; lo repetido se descarta por CUFE). */
+  abrirCargaDian(): void {
+    this.dialog
+      .open(CargaDianDialogComponent, { width: '56rem', maxWidth: '95vw', disableClose: true, autoFocus: 'dialog' })
+      .afterClosed()
+      .subscribe((hayNuevas) => hayNuevas && this.cargar(true));
   }
 
   parametros(): void {
