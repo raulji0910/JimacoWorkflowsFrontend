@@ -29,4 +29,6 @@ export interface LoginResponse {
   puedeCrearCotizaciones?: boolean;
   // Menú Cajas (2026-11-27): administrador o girador de alguna caja menor.
   puedeVerCajas?: boolean;
+  // Facturas de proveedor automáticas (2026-12-07): aprueba las FCJ que se graban en WO.
+  puedeContabilizarFacturasProveedor?: boolean;
 }

@@ -9,6 +9,22 @@
     </p>
     <p class="det__detalle">{{ d.factura.detalle }}</p>
 
+    @if (d.factura.estado === 'ErrorCreacion') {
+      <div class="det__aviso det__aviso--error">
+        <mat-icon>error</mat-icon>
+        <div>
+          <strong>World Office no la aceptó.</strong> {{ d.factura.mensajeError }}
+          <p class="det__secundario">Si se corrigió en WO o se va a hacer a mano, descartala: vuelve a la bandeja.</p>
+        </div>
+      </div>
+    } @else if (d.factura.estado === 'CreadaEnWO') {
+      <div class="det__aviso det__aviso--ok">
+        <mat-icon>cloud_done</mat-icon>
+        <strong>Grabada en World Office como {{ d.factura.documentoWO }}</strong>
+        <span class="det__secundario">· aprobó {{ d.factura.aprobadoPor }} el {{ d.factura.fechaAprobacion | date: 'dd/MM h:mm a' }}</span>
+      </div>
+    }
+
     @if (d.factura.diferenciasComparacion.length) {
       <div class="det__aviso det__aviso--comparacion">
         <mat-icon>compare_arrows</mat-icon>
@@ -262,6 +278,47 @@
     }
   </mat-dialog-content>
 }
+@if (puedeAprobarEsta() && detalle()?.propuesta; as p) {
+  <section class="det__aprobar" aria-label="Aprobar y crear en World Office">
+    <div class="det__aprobar-campos">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Retención en la fuente</mat-label>
+        <span matTextPrefix>$&nbsp;</span>
+        <input matInput type="number" min="0" name="rete" [ngModel]="reteFuente" (ngModelChange)="cambiarRete($event)" />
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>ReteICA</mat-label>
+        <span matTextPrefix>$&nbsp;</span>
+        <input matInput type="number" min="0" name="ica" [ngModel]="reteIca" (ngModelChange)="cambiarIca($event)" />
+      </mat-form-field>
+      <div class="det__aprobar-neto">
+        <span class="det__secundario">A pagar</span>
+        <strong>{{ netoConAjuste() | currency: 'COP' : 'symbol' : '1.0-0' }}</strong>
+      </div>
+    </div>
+    @if (esRevisar()) {
+      <mat-checkbox [checked]="revisada()" (change)="revisada.set($event.checked)">Revisé los avisos de esta factura (OC, retenciones, cuenta)</mat-checkbox>
+    }
+    @if (errorAccion()) {
+      <p class="det__malo">{{ errorAccion() }}</p>
+    }
+  </section>
+}
 <mat-dialog-actions align="end">
+  @if (errorAccion() && !puedeAprobarEsta()) {
+    <span class="det__malo det__error-accion">{{ errorAccion() }}</span>
+  }
+  @if (detalle()?.factura?.estado === 'ErrorCreacion' && data.puedeAprobar) {
+    <button mat-stroked-button (click)="descartar()" [disabled]="enviando()">
+      <mat-icon>undo</mat-icon>
+      Descartar (vuelve a la bandeja)
+    </button>
+  }
   <button mat-button mat-dialog-close>Cerrar</button>
+  @if (puedeAprobarEsta()) {
+    <button mat-flat-button (click)="aprobar()" [disabled]="enviando() || (esRevisar() && !revisada())">
+      <mat-icon>cloud_upload</mat-icon>
+      Aprobar y crear en WO ({{ prefijo }})
+    </button>
+  }
 </mat-dialog-actions>

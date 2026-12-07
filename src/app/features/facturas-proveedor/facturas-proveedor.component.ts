@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatTableModule } from '@angular/material/table';
@@ -10,6 +10,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatPaginatorIntl, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { PaginadorEs } from '../../core/paginador-es';
@@ -24,9 +26,13 @@ import {
 } from '../../core/models/facturas-proveedor.model';
 import { FacturaProveedorDetalleDialogComponent } from './factura-proveedor-detalle-dialog.component';
 import { ParametrosFacturasProveedorDialogComponent } from './parametros-facturas-proveedor-dialog.component';
+import { AprobarFacturasDialogComponent } from './aprobar-facturas-dialog.component';
 
-type Filtro = EstadoFacturaAutomatica | 'RemisionesSinFactura';
+type Filtro = EstadoFacturaAutomatica | 'RemisionesSinFactura' | 'Aprobadas';
+const ESTADOS_APROBADAS: EstadoFacturaAutomatica[] = ['PorCrear', 'CreadaEnWO', 'ErrorCreacion'];
 type FiltroComparacion = 'Todas' | ResultadoComparacion;
+type FiltroAprobadas = 'Todas' | 'PorCrear' | 'CreadaEnWO' | 'ErrorCreacion';
+const sinOrden: Sort = { active: '', direction: '' };
 
 interface Tarjeta {
   filtro: Filtro;
@@ -55,7 +61,9 @@ interface Tarjeta {
     MatInputModule,
     MatDatepickerModule,
     MatPaginatorModule,
-    MatTooltipModule
+    MatTooltipModule,
+    MatCheckboxModule,
+    MatSortModule
   ],
   providers: [{ provide: MatPaginatorIntl, useClass: PaginadorEs }],
   templateUrl: './facturas-proveedor.component.html',
@@ -65,7 +73,11 @@ export class FacturasProveedorComponent implements OnInit {
   private readonly servicio = inject(FacturasProveedorService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
-  readonly esAdmin = inject(AuthService).esAdmin();
+  private readonly auth = inject(AuthService);
+  readonly esAdmin = this.auth.esAdmin();
+  // Fase 2: Contabilidad aprueba y el Sincronizador graba la FCJ en WO.
+  readonly puedeAprobar = this.auth.puedeContabilizarFacturasProveedor();
+  private refresco: ReturnType<typeof setTimeout> | null = null;
 
   readonly columnasFacturas = ['fecha', 'proveedor', 'factura', 'remisiones', 'retenciones', 'neto', 'estado'];
   readonly columnasRemisiones = ['fecha', 'dias', 'proveedor', 'rpj', 'oc', 'valor'];
@@ -76,7 +88,10 @@ export class FacturasProveedorComponent implements OnInit {
     Diferencia: 'Diferencia',
     FaltaRemision: 'Falta remisión',
     Manual: 'Manual',
-    Registrada: 'Registrada en WO'
+    Registrada: 'Registrada en WO',
+    PorCrear: 'Aprobada · por crear',
+    CreadaEnWO: 'Creada en WO',
+    ErrorCreacion: 'Error en WO'
   };
 
   readonly opcionesComparacion: { valor: FiltroComparacion; titulo: string }[] = [
@@ -95,8 +110,26 @@ export class FacturasProveedorComponent implements OnInit {
   readonly texto = signal('');
   readonly pageIndex = signal(0);
   readonly pageSize = signal(25);
+  readonly seleccion = signal<Set<number>>(new Set());
+  // Orden por clic en los encabezados (por tabla) y filtro por estado dentro de "Aprobadas".
+  readonly ordenFacturas = signal<Sort>(sinOrden);
+  readonly ordenRemisiones = signal<Sort>(sinOrden);
+  readonly subAprobadas = signal<FiltroAprobadas>('Todas');
+  readonly opcionesAprobadas: { valor: FiltroAprobadas; titulo: string }[] = [
+    { valor: 'Todas', titulo: 'Todas' },
+    { valor: 'PorCrear', titulo: 'Por crear' },
+    { valor: 'CreadaEnWO', titulo: 'Creadas en WO' },
+    { valor: 'ErrorCreacion', titulo: 'Con error' }
+  ];
+
+  readonly crearActivo = computed(() => this.bandeja()?.configuracion.crearEnWorldOffice ?? false);
+  readonly prefijo = computed(() => this.bandeja()?.configuracion.prefijoFacturaCompra ?? '');
+  // La casilla de selección solo en "Listas", para quien aprueba y con la creación encendida.
+  readonly seleccionable = computed(() => this.filtro() === 'Lista' && this.puedeAprobar && this.crearActivo());
+  readonly columnasVisibles = computed(() => (this.seleccionable() ? ['seleccion', ...this.columnasFacturas] : this.columnasFacturas));
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.refresco && clearTimeout(this.refresco));
     this.hasta = new Date();
     this.desde = new Date();
     this.desde.setDate(this.desde.getDate() - 30);
@@ -135,6 +168,13 @@ export class FacturasProveedorComponent implements OnInit {
       { filtro: 'Manual', titulo: 'Manuales', icono: 'edit_note', cantidad: contar('Manual'), ayuda: 'Proveedor sin remisiones (servicios)' },
       { filtro: 'Registrada', titulo: 'Registradas en WO', icono: 'inventory', cantidad: contar('Registrada'), ayuda: 'Contabilidad ya grabó la FCJ' },
       {
+        filtro: 'Aprobadas',
+        titulo: 'Aprobadas',
+        icono: 'cloud_done',
+        cantidad: f.filter((x) => ESTADOS_APROBADAS.includes(x.estado)).length,
+        ayuda: contar('ErrorCreacion') ? `${contar('ErrorCreacion')} con error en WO` : 'Por crear o ya creadas en WO'
+      },
+      {
         filtro: 'RemisionesSinFactura',
         titulo: 'RPJ sin factura',
         icono: 'pending_actions',
@@ -170,9 +210,25 @@ export class FacturasProveedorComponent implements OnInit {
   readonly facturasFiltradas = computed(() => {
     const filtro = this.filtro();
     if (filtro === 'RemisionesSinFactura') return [];
-    return this.facturasBuscadas().filter(
-      (f) => f.estado === filtro && (filtro !== 'Registrada' || this.comparacion() === 'Todas' || f.comparacion === this.comparacion())
-    );
+    const filas =
+      filtro === 'Aprobadas'
+        ? this.facturasBuscadas().filter(
+            (f) => ESTADOS_APROBADAS.includes(f.estado) && (this.subAprobadas() === 'Todas' || f.estado === this.subAprobadas())
+          )
+        : this.facturasBuscadas().filter(
+            (f) => f.estado === filtro && (filtro !== 'Registrada' || this.comparacion() === 'Todas' || f.comparacion === this.comparacion())
+          );
+    return ordenar(filas, this.ordenFacturas(), (f, campo) => {
+      switch (campo) {
+        case 'fecha': return f.fechaEmision;
+        case 'proveedor': return f.nombreProveedor.toLowerCase();
+        case 'factura': return f.total;
+        case 'retenciones': return (f.reteFuente ?? 0) + (f.reteIca ?? 0);
+        case 'neto': return f.netoAPagar ?? -1;
+        case 'estado': return this.etiquetas[f.estado];
+        default: return null;
+      }
+    });
   });
 
   readonly totalFilas = computed(() =>
@@ -185,16 +241,61 @@ export class FacturasProveedorComponent implements OnInit {
   }
 
   readonly paginaFacturas = computed(() => this.pagina(this.facturasFiltradas()));
-  readonly paginaRemisiones = computed(() => this.pagina(this.remisionesBuscadas()));
+  private readonly remisionesOrdenadas = computed(() =>
+    ordenar(this.remisionesBuscadas(), this.ordenRemisiones(), (r, campo) => {
+      switch (campo) {
+        case 'fecha': return r.fecha;
+        case 'dias': return r.dias;
+        case 'proveedor': return r.nombreProveedor.toLowerCase();
+        case 'rpj': return r.numero;
+        case 'valor': return r.subtotal + r.iva;
+        default: return null;
+      }
+    })
+  );
+  readonly paginaRemisiones = computed(() => this.pagina(this.remisionesOrdenadas()));
 
-  cargar(): void {
+  readonly conteoAprobadas = computed(() => {
+    const a = this.facturasBuscadas().filter((f) => ESTADOS_APROBADAS.includes(f.estado));
+    return {
+      Todas: a.length,
+      PorCrear: a.filter((f) => f.estado === 'PorCrear').length,
+      CreadaEnWO: a.filter((f) => f.estado === 'CreadaEnWO').length,
+      ErrorCreacion: a.filter((f) => f.estado === 'ErrorCreacion').length
+    } as Record<FiltroAprobadas, number>;
+  });
+
+  ordenar(tabla: 'facturas' | 'remisiones', orden: Sort): void {
+    (tabla === 'facturas' ? this.ordenFacturas : this.ordenRemisiones).set(orden);
+    this.pageIndex.set(0);
+  }
+
+  cambiarSubAprobadas(valor: FiltroAprobadas): void {
+    this.subAprobadas.set(valor);
+    this.pageIndex.set(0);
+  }
+
+  /** Elige TODAS las facturas del filtro actual (todas las páginas), no solo las visibles. */
+  elegirTodasFiltradas(): void {
+    this.seleccion.set(new Set(this.facturasFiltradas().map((f) => f.facturaId)));
+  }
+
+  limpiarSeleccion(): void {
+    this.seleccion.set(new Set());
+  }
+
+  cargar(silencioso = false): void {
     if (!this.desde || !this.hasta) return;
+    if (!silencioso) this.pageIndex.set(0);
     this.cargando.set(true);
     this.servicio.bandeja(this.fecha(this.desde), this.fecha(this.hasta)).subscribe({
       next: (b) => {
         this.bandeja.set(b);
         this.cargando.set(false);
-        this.pageIndex.set(0);
+        this.seleccion.set(new Set());
+        // Mientras haya aprobadas esperando al Sincronizador (corre cada minuto), se vuelve a consultar sola.
+        if (this.refresco) clearTimeout(this.refresco);
+        if (b.facturas.some((f) => f.estado === 'PorCrear')) this.refresco = setTimeout(() => this.cargar(true), 20000);
       },
       error: (e) => {
         this.cargando.set(false);
@@ -224,12 +325,56 @@ export class FacturasProveedorComponent implements OnInit {
   }
 
   abrir(f: FacturaAutomatica): void {
-    this.dialog.open(FacturaProveedorDetalleDialogComponent, {
-      data: { facturaId: f.facturaId },
-      width: '1100px',
-      maxWidth: '96vw',
-      autoFocus: 'dialog'
-    });
+    this.dialog
+      .open(FacturaProveedorDetalleDialogComponent, {
+        data: { facturaId: f.facturaId, puedeAprobar: this.puedeAprobar, crearActivo: this.crearActivo(), prefijo: this.prefijo() },
+        width: '1100px',
+        maxWidth: '96vw',
+        autoFocus: 'dialog'
+      })
+      .afterClosed()
+      .subscribe((cambio) => cambio && this.cargar(true));
+  }
+
+  // ---- Selección y aprobación en bloque (solo "Listas") ----
+  seleccionada(f: FacturaAutomatica): boolean {
+    return this.seleccion().has(f.facturaId);
+  }
+
+  alternar(f: FacturaAutomatica): void {
+    const s = new Set(this.seleccion());
+    if (s.has(f.facturaId)) s.delete(f.facturaId);
+    else s.add(f.facturaId);
+    this.seleccion.set(s);
+  }
+
+  readonly todasPagina = computed(() => {
+    const pagina = this.paginaFacturas();
+    return pagina.length > 0 && pagina.every((f) => this.seleccion().has(f.facturaId));
+  });
+
+  alternarPagina(): void {
+    const s = new Set(this.seleccion());
+    const pagina = this.paginaFacturas();
+    if (this.todasPagina()) pagina.forEach((f) => s.delete(f.facturaId));
+    else pagina.forEach((f) => s.add(f.facturaId));
+    this.seleccion.set(s);
+  }
+
+  aprobarSeleccion(): void {
+    const facturas = this.facturasFiltradas().filter((f) => this.seleccion().has(f.facturaId));
+    if (!facturas.length) return;
+    this.dialog
+      .open(AprobarFacturasDialogComponent, { data: { facturas, prefijo: this.prefijo() }, width: '640px', maxWidth: '96vw' })
+      .afterClosed()
+      .subscribe((r) => {
+        if (!r) return;
+        const texto = r.rechazadas.length
+          ? `${r.aprobadas} aprobada(s). No se aprobaron: ${r.rechazadas.join(' · ')}`
+          : `${r.aprobadas} factura(s) aprobada(s). El Sincronizador las graba en WO en el próximo minuto.`;
+        this.snackBar.open(texto, 'Cerrar', { duration: r.rechazadas.length ? 12000 : 6000 });
+        this.cargar(true);
+      });
   }
 
   parametros(): void {
@@ -258,4 +403,18 @@ export class FacturasProveedorComponent implements OnInit {
     const dd = String(d.getDate()).padStart(2, '0');
     return `${d.getFullYear()}-${mm}-${dd}`;
   }
+}
+
+/** Orden estable por la columna elegida; sin orden deja el de la API (más recientes primero). */
+function ordenar<T>(filas: T[], orden: Sort, valor: (fila: T, campo: string) => string | number | null): T[] {
+  if (!orden.active || !orden.direction) return filas;
+  const signo = orden.direction === 'asc' ? 1 : -1;
+  return [...filas].sort((a, b) => {
+    const va = valor(a, orden.active);
+    const vb = valor(b, orden.active);
+    if (va === vb) return 0;
+    if (va === null) return 1;
+    if (vb === null) return -1;
+    return (va < vb ? -1 : 1) * signo;
+  });
 }

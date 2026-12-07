@@ -88,6 +88,16 @@
   </div>
 
   <div class="rol-dialogo__opcion">
+    <mat-slide-toggle [(ngModel)]="puedeContabilizarFacturasProveedor" name="puedeContabilizarFacturasProveedor">
+      Contabiliza facturas de proveedor
+    </mat-slide-toggle>
+    <p class="form-dialogo__ayuda">
+      En "Facturas de proveedor" aprueba las facturas que cuadran (OC, remisión y XML) y el sistema graba la factura de compra
+      (FCJ) en World Office a su nombre. Requiere tener "Usuario de WO" y "Persona en WO" en su usuario.
+    </p>
+  </div>
+
+  <div class="rol-dialogo__opcion">
     <mat-slide-toggle [(ngModel)]="puedeCrearCotizaciones" name="puedeCrearCotizaciones">
       Crea cotizaciones
     </mat-slide-toggle>

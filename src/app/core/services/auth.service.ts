@@ -109,6 +109,11 @@ export class AuthService {
     return this.sesion()?.puedeVerConciliacion ?? false;
   }
 
+  /** Aprueba en "Facturas de proveedor" las FCJ que se graban en WO — ver Rol.PuedeContabilizarFacturasProveedor. */
+  puedeContabilizarFacturasProveedor(): boolean {
+    return this.sesion()?.puedeContabilizarFacturasProveedor ?? false;
+  }
+
   /** Menú Cotizaciones (rol "Crea cotizaciones") — ver Rol.PuedeCrearCotizaciones. */
   puedeCrearCotizaciones(): boolean {
     return this.sesion()?.puedeCrearCotizaciones ?? false;

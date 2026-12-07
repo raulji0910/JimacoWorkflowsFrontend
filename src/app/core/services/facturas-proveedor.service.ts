@@ -4,7 +4,9 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   ActualizarConfiguracionFacturasProveedor,
+  AprobacionFactura,
   BandejaFacturasProveedor,
+  CrearFacturasCompraResultado,
   ConfiguracionFacturasProveedor,
   DetalleFacturaAutomatica
 } from '../models/facturas-proveedor.model';
@@ -22,6 +24,16 @@ export class FacturasProveedorService {
 
   detalle(facturaId: number): Observable<DetalleFacturaAutomatica> {
     return this.http.get<DetalleFacturaAutomatica>(`${this.baseUrl}/${facturaId}`);
+  }
+
+  /** Fase 2: aprobar → el Sincronizador graba la FCJ en WO. */
+  aprobar(dto: { facturas: AprobacionFactura[] }): Observable<CrearFacturasCompraResultado> {
+    return this.http.post<CrearFacturasCompraResultado>(`${this.baseUrl}/aprobar`, dto);
+  }
+
+  /** Una aprobación que WO no aceptó vuelve a la bandeja. */
+  descartar(creacionId: number): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/creaciones/${creacionId}/descartar`, {});
   }
 
   actualizarConfiguracion(dto: ActualizarConfiguracionFacturasProveedor): Observable<ConfiguracionFacturasProveedor> {

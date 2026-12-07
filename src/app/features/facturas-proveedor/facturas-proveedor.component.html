@@ -23,6 +23,19 @@
     </div>
   </header>
 
+  @if (crearActivo()) {
+    <p class="fp__fase fp__fase--activa">
+      <mat-icon>cloud_sync</mat-icon>
+      <span>
+        <strong>Creación en World Office encendida</strong> con el prefijo <strong>{{ prefijo() }}</strong>: las facturas que apruebe
+        Contabilidad las graba el Sincronizador en WO (cada minuto).
+        @if (validacion().total > 0) {
+          Validación: de las {{ validacion().listas | number }} que habrían quedado listas, {{ validacion().listasCoinciden | number }} son iguales a
+          la FCJ grabada a mano.
+        }
+      </span>
+    </p>
+  } @else {
   <p class="fp__fase">
     <mat-icon>science</mat-icon>
     <span>
@@ -34,6 +47,7 @@
       }
     </span>
   </p>
+  }
 
   <section class="fp__panel fp__filtros">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="fp__campo--rango">
@@ -83,6 +97,22 @@
     </section>
 
     <section class="fp__panel fp__tabla">
+      @if (filtro() === 'Aprobadas') {
+        <div class="fp__subfiltro" role="group" aria-label="Estado de la creación en World Office">
+          <span>Estado en WO:</span>
+          @for (o of opcionesAprobadas; track o.valor) {
+            <button
+              type="button"
+              class="fp__chip"
+              [class.fp__chip--activo]="subAprobadas() === o.valor"
+              [attr.aria-pressed]="subAprobadas() === o.valor"
+              (click)="cambiarSubAprobadas(o.valor)"
+            >
+              {{ o.titulo }} ({{ conteoAprobadas()[o.valor] | number }})
+            </button>
+          }
+        </div>
+      }
       @if (filtro() === 'Registrada') {
         <div class="fp__subfiltro" role="group" aria-label="Comparación con la FCJ grabada">
           <span>Comparación con lo grabado:</span>
@@ -100,6 +130,26 @@
         </div>
       }
 
+      @if (filtro() === 'Lista' && puedeAprobar && totalFilas() > 0) {
+        <div class="fp__barra-aprobar">
+          @if (crearActivo()) {
+            <mat-checkbox [checked]="todasPagina()" (change)="alternarPagina()">Todas las de esta página</mat-checkbox>
+            <span class="fp__secundario">{{ seleccion().size }} elegida(s)</span>
+            @if (seleccion().size < totalFilas()) {
+              <button mat-button type="button" class="fp__boton-texto" (click)="elegirTodasFiltradas()">Elegir las {{ totalFilas() | number }} filtradas</button>
+            } @else {
+              <button mat-button type="button" class="fp__boton-texto" (click)="limpiarSeleccion()">Quitar selección</button>
+            }
+            <button mat-flat-button (click)="aprobarSeleccion()" [disabled]="seleccion().size === 0">
+              <mat-icon>cloud_upload</mat-icon>
+              Aprobar y crear en WO ({{ seleccion().size }})
+            </button>
+          } @else {
+            <span class="fp__secundario"><mat-icon>cloud_off</mat-icon> La creación en World Office está apagada (Parámetros).</span>
+          }
+        </div>
+      }
+
       @if (totalFilas() === 0) {
         <p class="fp__vacio">
           <mat-icon>inbox</mat-icon>
@@ -110,17 +160,25 @@
           <mat-icon>info</mat-icon>
           Mercancía recibida en World Office (RPJ) que todavía no tiene factura de compra y para la que no llegó un XML que cuadre.
         </p>
-        <table mat-table [dataSource]="paginaRemisiones()" class="tabla-responsiva">
+        <table
+          mat-table
+          [dataSource]="paginaRemisiones()"
+          class="tabla-responsiva"
+          matSort
+          [matSortActive]="ordenRemisiones().active"
+          [matSortDirection]="ordenRemisiones().direction"
+          (matSortChange)="ordenar('remisiones', $event)"
+        >
           <ng-container matColumnDef="fecha">
-            <th mat-header-cell *matHeaderCellDef>Fecha RPJ</th>
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Fecha RPJ</th>
             <td mat-cell *matCellDef="let r" data-label="Fecha RPJ">{{ r.fecha | date: 'dd/MM/yyyy' }}</td>
           </ng-container>
           <ng-container matColumnDef="dias">
-            <th mat-header-cell *matHeaderCellDef>Antigüedad</th>
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Antigüedad</th>
             <td mat-cell *matCellDef="let r" data-label="Antigüedad"><span [class]="claseRemision(r)">{{ r.dias }} días</span></td>
           </ng-container>
           <ng-container matColumnDef="proveedor">
-            <th mat-header-cell *matHeaderCellDef>Proveedor</th>
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Proveedor</th>
             <td mat-cell *matCellDef="let r" data-label="Proveedor">
               <div class="fp__dos-lineas">
                 {{ r.nombreProveedor }}
@@ -129,7 +187,7 @@
             </td>
           </ng-container>
           <ng-container matColumnDef="rpj">
-            <th mat-header-cell *matHeaderCellDef>RPJ</th>
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>RPJ</th>
             <td mat-cell *matCellDef="let r" data-label="RPJ">
               <div class="fp__dos-lineas">
                 <span class="fp__mono">{{ r.numero }}</span>
@@ -144,20 +202,34 @@
             <td mat-cell *matCellDef="let r" data-label="OC" class="fp__mono">{{ r.ordenesCompra.join(', ') || '—' }}</td>
           </ng-container>
           <ng-container matColumnDef="valor">
-            <th mat-header-cell *matHeaderCellDef class="fp__num">Valor con IVA</th>
+            <th mat-header-cell *matHeaderCellDef mat-sort-header arrowPosition="before" class="fp__num">Valor con IVA</th>
             <td mat-cell *matCellDef="let r" data-label="Valor con IVA" class="fp__num">{{ r.subtotal + r.iva | currency: 'COP' : 'symbol' : '1.0-0' }}</td>
           </ng-container>
           <tr mat-header-row *matHeaderRowDef="columnasRemisiones; sticky: true"></tr>
           <tr mat-row *matRowDef="let r; columns: columnasRemisiones"></tr>
         </table>
       } @else {
-        <table mat-table [dataSource]="paginaFacturas()" class="tabla-responsiva">
+        <table
+          mat-table
+          [dataSource]="paginaFacturas()"
+          class="tabla-responsiva"
+          matSort
+          [matSortActive]="ordenFacturas().active"
+          [matSortDirection]="ordenFacturas().direction"
+          (matSortChange)="ordenar('facturas', $event)"
+        >
+          <ng-container matColumnDef="seleccion">
+            <th mat-header-cell *matHeaderCellDef></th>
+            <td mat-cell *matCellDef="let f" data-label="Elegir" (click)="$event.stopPropagation()">
+              <mat-checkbox [checked]="seleccionada(f)" (change)="alternar(f)" [attr.aria-label]="'Elegir ' + f.numero" />
+            </td>
+          </ng-container>
           <ng-container matColumnDef="fecha">
-            <th mat-header-cell *matHeaderCellDef>Fecha</th>
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Fecha</th>
             <td mat-cell *matCellDef="let f" data-label="Fecha">{{ f.fechaEmision | date: 'dd/MM/yyyy' }}</td>
           </ng-container>
           <ng-container matColumnDef="proveedor">
-            <th mat-header-cell *matHeaderCellDef>Proveedor</th>
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Proveedor</th>
             <td mat-cell *matCellDef="let f" data-label="Proveedor">
               <div class="fp__dos-lineas">
                 {{ f.nombreProveedor }}
@@ -166,7 +238,7 @@
             </td>
           </ng-container>
           <ng-container matColumnDef="factura">
-            <th mat-header-cell *matHeaderCellDef>Factura</th>
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Factura</th>
             <td mat-cell *matCellDef="let f" data-label="Factura">
               <div class="fp__dos-lineas">
                 <span class="fp__mono">{{ f.numero }}</span>
@@ -202,7 +274,7 @@
             </td>
           </ng-container>
           <ng-container matColumnDef="retenciones">
-            <th mat-header-cell *matHeaderCellDef class="fp__num">Retenciones</th>
+            <th mat-header-cell *matHeaderCellDef mat-sort-header arrowPosition="before" class="fp__num">Retenciones</th>
             <td mat-cell *matCellDef="let f" data-label="Retenciones" class="fp__num">
               @if (f.reteFuente !== null) {
                 <div class="fp__dos-lineas fp__dos-lineas--derecha">
@@ -217,7 +289,7 @@
             </td>
           </ng-container>
           <ng-container matColumnDef="neto">
-            <th mat-header-cell *matHeaderCellDef class="fp__num">A pagar</th>
+            <th mat-header-cell *matHeaderCellDef mat-sort-header arrowPosition="before" class="fp__num">A pagar</th>
             <td mat-cell *matCellDef="let f" data-label="A pagar" class="fp__num">
               @if (f.netoAPagar !== null) {
                 <div class="fp__dos-lineas fp__dos-lineas--derecha">
@@ -230,11 +302,17 @@
             </td>
           </ng-container>
           <ng-container matColumnDef="estado">
-            <th mat-header-cell *matHeaderCellDef>Estado</th>
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Estado</th>
             <td mat-cell *matCellDef="let f" data-label="Estado">
               <div class="fp__dos-lineas">
                 <span [class]="'fp__estado fp__estado--' + f.estado.toLowerCase()">{{ etiqueta(f.estado) }}</span>
-                @if (f.estado === 'Registrada') {
+                @if (f.estado === 'CreadaEnWO') {
+                  <span class="fp__comparacion fp__comparacion--ok"><mat-icon>cloud_done</mat-icon> {{ f.documentoWO }}</span>
+                } @else if (f.estado === 'ErrorCreacion') {
+                  <span class="fp__secundario fp__recorte fp__error" [matTooltip]="f.mensajeError ?? ''">{{ f.mensajeError }}</span>
+                } @else if (f.estado === 'PorCrear') {
+                  <span class="fp__secundario">Aprobó {{ f.aprobadoPor }}</span>
+                } @else if (f.estado === 'Registrada') {
                   @switch (f.comparacion) {
                     @case ('Coincide') {
                       <span class="fp__comparacion fp__comparacion--ok"><mat-icon>check</mat-icon> FCJ {{ f.facturaCompraNumero }} igual</span>
@@ -256,8 +334,8 @@
               </div>
             </td>
           </ng-container>
-          <tr mat-header-row *matHeaderRowDef="columnasFacturas; sticky: true"></tr>
-          <tr mat-row *matRowDef="let f; columns: columnasFacturas" class="fp__fila" (click)="abrir(f)"></tr>
+          <tr mat-header-row *matHeaderRowDef="columnasVisibles(); sticky: true"></tr>
+          <tr mat-row *matRowDef="let f; columns: columnasVisibles()" class="fp__fila" [class.fp__fila--elegida]="seleccionada(f)" (click)="abrir(f)"></tr>
         </table>
       }
 

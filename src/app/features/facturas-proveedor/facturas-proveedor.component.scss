@@ -11,6 +11,7 @@
   --acento-manual: #6d4c41;
   --acento-registrada: #00838f;
   --acento-rpj: #6a1b9a;
+  --acento-aprobadas: #2e7d32;
 
   h2 {
     margin: 0;
@@ -61,6 +62,15 @@
       font-size: 1rem;
       width: 1rem;
       height: 1rem;
+    }
+  }
+
+  &__fase--activa {
+    background-color: color-mix(in srgb, var(--acento-aprobadas) 9%, var(--mat-sys-surface)) !important;
+    border-color: color-mix(in srgb, var(--acento-aprobadas) 40%, transparent) !important;
+
+    mat-icon {
+      color: var(--acento-aprobadas) !important;
     }
   }
 
@@ -142,6 +152,7 @@
     &--manual { --acento: var(--acento-manual); }
     &--registrada { --acento: var(--acento-registrada); }
     &--remisionessinfactura { --acento: var(--acento-rpj); }
+    &--aprobadas { --acento: var(--acento-aprobadas); }
 
     &--activa {
       border-color: var(--acento);
@@ -233,6 +244,10 @@
   &__fila {
     cursor: pointer;
 
+    &--elegida {
+      background-color: color-mix(in srgb, var(--acento-lista) 8%, transparent);
+    }
+
     &:hover {
       background-color: var(--mat-sys-surface-container-low);
     }
@@ -282,6 +297,33 @@
     &--faltaremision { --acento: var(--acento-falta); }
     &--manual { --acento: var(--acento-manual); }
     &--registrada { --acento: var(--acento-registrada); }
+    &--porcrear { --acento: #1565c0; }
+    &--creadaenwo { --acento: var(--acento-aprobadas); }
+    &--errorcreacion { --acento: var(--mat-sys-error); }
+  }
+
+  &__error {
+    color: var(--mat-sys-error);
+  }
+
+  &__barra-aprobar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 1rem;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    background-color: color-mix(in srgb, var(--acento-lista) 5%, var(--mat-sys-surface));
+
+    button:not(.fp__boton-texto) {
+      margin-left: auto;
+    }
+
+    .fp__secundario {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
   }
 
   &__comparacion {

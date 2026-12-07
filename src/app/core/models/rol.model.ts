@@ -22,6 +22,8 @@ export interface Rol {
   puedeVerConciliacion?: boolean;
   // Cotizaciones creadas desde el portal en World Office (2026-11-25) — ver Rol.PuedeCrearCotizaciones en el backend.
   puedeCrearCotizaciones?: boolean;
+  // Facturas de proveedor automáticas (2026-12-07) — ver Rol.PuedeContabilizarFacturasProveedor en el backend.
+  puedeContabilizarFacturasProveedor?: boolean;
   // Cajas menores (2026-11-27): administrador y girador de cada caja.
   puedeAdministrarCajaJimaco?: boolean;
   puedeGirarCajaJimaco?: boolean;
@@ -47,6 +49,8 @@ export interface RolCrear {
   puedeVerConciliacion?: boolean;
   // Cotizaciones creadas desde el portal en World Office (2026-11-25) — ver Rol.PuedeCrearCotizaciones en el backend.
   puedeCrearCotizaciones?: boolean;
+  // Facturas de proveedor automáticas (2026-12-07) — ver Rol.PuedeContabilizarFacturasProveedor en el backend.
+  puedeContabilizarFacturasProveedor?: boolean;
   // Cajas menores (2026-11-27): administrador y girador de cada caja.
   puedeAdministrarCajaJimaco?: boolean;
   puedeGirarCajaJimaco?: boolean;
@@ -73,6 +77,8 @@ export interface RolActualizar {
   puedeVerConciliacion?: boolean;
   // Cotizaciones creadas desde el portal en World Office (2026-11-25) — ver Rol.PuedeCrearCotizaciones en el backend.
   puedeCrearCotizaciones?: boolean;
+  // Facturas de proveedor automáticas (2026-12-07) — ver Rol.PuedeContabilizarFacturasProveedor en el backend.
+  puedeContabilizarFacturasProveedor?: boolean;
   // Cajas menores (2026-11-27): administrador y girador de cada caja.
   puedeAdministrarCajaJimaco?: boolean;
   puedeGirarCajaJimaco?: boolean;

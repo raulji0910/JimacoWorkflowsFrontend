@@ -69,6 +69,14 @@
     &--comparacion {
       --acento: var(--acento-registrada);
     }
+
+    &--error {
+      --acento: var(--mat-sys-error);
+
+      p {
+        margin: 0.2rem 0 0;
+      }
+    }
   }
 
   // OC → remisión → factura, con el resultado de cada comparación entre ellos.
@@ -214,6 +222,42 @@
   }
 }
 
+// Aprobación (fase 2): fija abajo, entre el contenido y los botones.
+.det__aprobar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 24px 0;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.det__aprobar-campos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+
+  mat-form-field {
+    width: 12rem;
+  }
+}
+
+.det__aprobar-neto {
+  display: flex;
+  flex-direction: column;
+  margin-left: auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+
+  strong {
+    font-size: 1.15rem;
+  }
+}
+
+.det__error-accion {
+  margin-right: auto;
+}
+
 .det__titulo {
   display: flex;
   flex-wrap: wrap;
@@ -236,6 +280,9 @@
   &--faltaremision { --acento: #1565c0; }
   &--manual { --acento: #6d4c41; }
   &--registrada { --acento: #00838f; }
+  &--porcrear { --acento: #1565c0; }
+  &--creadaenwo { --acento: #2e7d32; }
+  &--errorcreacion { --acento: var(--mat-sys-error); }
 }
 
 @media (max-width: 700px) {

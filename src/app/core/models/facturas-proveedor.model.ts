@@ -1,7 +1,16 @@
 // Facturas de proveedor automáticas (2026-12-04), fase 1: XML DIAN ↔ remisiones de proveedor (RPJ) ↔ OC,
 // con la FCJ que propone el sistema. Todavía no escribe en World Office.
 
-export type EstadoFacturaAutomatica = 'Lista' | 'RevisarRetenciones' | 'Diferencia' | 'FaltaRemision' | 'Manual' | 'Registrada';
+export type EstadoFacturaAutomatica =
+  | 'Lista'
+  | 'RevisarRetenciones'
+  | 'Diferencia'
+  | 'FaltaRemision'
+  | 'Manual'
+  | 'Registrada'
+  | 'PorCrear'
+  | 'CreadaEnWO'
+  | 'ErrorCreacion';
 export type ResultadoComparacion = 'Coincide' | 'Difiere' | 'SinRemision' | 'SinDatos';
 
 export interface FacturaAutomatica {
@@ -32,6 +41,12 @@ export interface FacturaAutomatica {
   valorSegunOrdenCompra: number | null;
   diferenciaOrdenCompra: number | null;
   cuadraOrdenCompra: boolean | null;
+  // Fase 2: la aprobación / creación en WO.
+  creacionId: number | null;
+  documentoWO: string | null;
+  mensajeError: string | null;
+  aprobadoPor: string | null;
+  fechaAprobacion: string | null;
 }
 
 export interface RemisionSinFactura {
@@ -56,6 +71,8 @@ export interface ResumenFacturasAutomaticas {
   coinciden: number;
   difieren: number;
   remisionesSinFactura: number;
+  aprobadas: number;
+  conError: number;
 }
 
 export interface ConfiguracionFacturasProveedor {
@@ -171,5 +188,17 @@ export interface DetalleFacturaAutomatica {
 
 export type ActualizarConfiguracionFacturasProveedor = Pick<
   ConfiguracionFacturasProveedor,
-  'toleranciaPesos' | 'valorUvt' | 'umbralReteFuenteUvt' | 'umbralReteIcaUvt' | 'tarifaReteFuente' | 'prefijoFacturaCompra'
+  'toleranciaPesos' | 'valorUvt' | 'umbralReteFuenteUvt' | 'umbralReteIcaUvt' | 'tarifaReteFuente' | 'prefijoFacturaCompra' | 'crearEnWorldOffice'
 >;
+
+export interface AprobacionFactura {
+  facturaId: number;
+  revisada?: boolean;
+  reteFuente?: number | null;
+  reteIca?: number | null;
+}
+
+export interface CrearFacturasCompraResultado {
+  aprobadas: number;
+  rechazadas: string[];
+}

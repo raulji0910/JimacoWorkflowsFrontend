@@ -6,6 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { FacturasProveedorService } from '../../core/services/facturas-proveedor.service';
 import { ConfiguracionFacturasProveedor } from '../../core/models/facturas-proveedor.model';
 
@@ -13,7 +14,7 @@ import { ConfiguracionFacturasProveedor } from '../../core/models/facturas-prove
 @Component({
   selector: 'app-parametros-facturas-proveedor-dialog',
   standalone: true,
-  imports: [DatePipe, FormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatIconModule],
+  imports: [DatePipe, FormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatIconModule, MatSlideToggleModule],
   template: `
     <h2 mat-dialog-title>Parámetros de facturas de proveedor</h2>
     <form (ngSubmit)="guardar()" #f="ngForm">
@@ -50,8 +51,15 @@ import { ConfiguracionFacturasProveedor } from '../../core/models/facturas-prove
         <mat-form-field appearance="outline">
           <mat-label>Prefijo de la factura de compra en WO</mat-label>
           <input matInput name="prefijo" [(ngModel)]="valores.prefijoFacturaCompra" maxlength="20" required />
-          <mat-hint>FCJ-2 = pruebas. Se usará cuando el sistema grabe en World Office (fase 2).</mat-hint>
+          <mat-hint>FCJ-2 = pruebas, FCJ = real.</mat-hint>
         </mat-form-field>
+        <div class="par__interruptor">
+          <mat-slide-toggle name="crear" [(ngModel)]="valores.crearEnWorldOffice">Crear las facturas aprobadas en World Office</mat-slide-toggle>
+          <p>
+            Encendido: lo que apruebe Contabilidad lo graba el Sincronizador en WO con el prefijo de arriba. Apagado: la bandeja solo
+            compara y las aprobaciones esperan.
+          </p>
+        </div>
         @if (data.fechaActualizacion) {
           <p class="par__ultima">Último cambio: {{ data.actualizadoPor }} · {{ data.fechaActualizacion | date: 'dd/MM/yyyy h:mm a' }}</p>
         }
@@ -68,6 +76,7 @@ import { ConfiguracionFacturasProveedor } from '../../core/models/facturas-prove
   styles: `
     .par { display: flex; flex-direction: column; gap: 0.6rem; }
     .par__fila { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .par__interruptor p { margin: 0.25rem 0 0; font-size: 0.8rem; color: var(--mat-sys-on-surface-variant); }
     .par__ultima { margin: 0; font-size: 0.8rem; color: var(--mat-sys-on-surface-variant); }
     .par__error { margin: 0; color: var(--mat-sys-error); }
     @media (max-width: 600px) { .par__fila { grid-template-columns: 1fr; } }
@@ -85,7 +94,8 @@ export class ParametrosFacturasProveedorDialogComponent {
     umbralReteFuenteUvt: this.data.umbralReteFuenteUvt,
     umbralReteIcaUvt: this.data.umbralReteIcaUvt,
     tarifaReteFuente: this.data.tarifaReteFuente,
-    prefijoFacturaCompra: this.data.prefijoFacturaCompra
+    prefijoFacturaCompra: this.data.prefijoFacturaCompra,
+    crearEnWorldOffice: this.data.crearEnWorldOffice
   };
 
   guardar(): void {
