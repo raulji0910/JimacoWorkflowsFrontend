@@ -128,8 +128,8 @@ export class FacturasProveedorComponent implements OnInit {
     const f = this.facturasBuscadas();
     const contar = (e: EstadoFacturaAutomatica) => f.filter((x) => x.estado === e).length;
     return [
-      { filtro: 'Lista', titulo: 'Listas para crear', icono: 'task_alt', cantidad: contar('Lista'), ayuda: 'Cuadran XML, remisiones y retenciones' },
-      { filtro: 'RevisarRetenciones', titulo: 'Revisar', icono: 'rule', cantidad: contar('RevisarRetenciones'), ayuda: 'Cuadra el valor; revisar retenciones o cuenta' },
+      { filtro: 'Lista', titulo: 'Listas para crear', icono: 'task_alt', cantidad: contar('Lista'), ayuda: 'Cuadran OC, remisión, factura y retenciones' },
+      { filtro: 'RevisarRetenciones', titulo: 'Revisar', icono: 'rule', cantidad: contar('RevisarRetenciones'), ayuda: 'Cuadra la factura; revisar OC, retenciones o cuenta' },
       { filtro: 'Diferencia', titulo: 'Diferencia', icono: 'error', cantidad: contar('Diferencia'), ayuda: 'Ninguna remisión da el valor del XML' },
       { filtro: 'FaltaRemision', titulo: 'Falta remisión', icono: 'local_shipping', cantidad: contar('FaltaRemision'), ayuda: 'No hay RPJ pendiente del proveedor' },
       { filtro: 'Manual', titulo: 'Manuales', icono: 'edit_note', cantidad: contar('Manual'), ayuda: 'Proveedor sin remisiones (servicios)' },

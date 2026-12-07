@@ -71,6 +71,65 @@
     }
   }
 
+  // OC → remisión → factura, con el resultado de cada comparación entre ellos.
+  &__cruce {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  &__paso {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid color-mix(in srgb, var(--acento-lista) 45%, transparent);
+    border-radius: 12px;
+    background-color: color-mix(in srgb, var(--acento-lista) 6%, var(--mat-sys-surface));
+    font-variant-numeric: tabular-nums;
+
+    &--mal {
+      border-color: color-mix(in srgb, var(--acento-revisar) 55%, transparent);
+      background-color: color-mix(in srgb, var(--acento-revisar) 7%, var(--mat-sys-surface));
+    }
+  }
+
+  &__paso-titulo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--mat-sys-on-surface-variant);
+
+    mat-icon {
+      font-size: 1rem;
+      width: 1rem;
+      height: 1rem;
+    }
+  }
+
+  &__flecha {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.1rem;
+    font-size: 0.75rem;
+    color: var(--acento-lista);
+    text-align: center;
+
+    &--mal {
+      color: var(--acento-revisar);
+      font-weight: 500;
+    }
+  }
+
+  &__sub {
+    padding-left: 0.75rem;
+    font-size: 0.85rem;
+  }
+
   &__documentos {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
@@ -103,7 +162,7 @@
 
   &__renglones {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
   }
 
@@ -179,8 +238,13 @@
   &--registrada { --acento: #00838f; }
 }
 
-@media (max-width: 900px) {
-  .det__renglones {
+@media (max-width: 700px) {
+  .det__cruce {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .det__flecha {
+    flex-direction: row;
+    justify-content: center;
   }
 }

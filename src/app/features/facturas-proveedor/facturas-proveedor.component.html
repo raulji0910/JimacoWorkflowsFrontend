@@ -183,6 +183,18 @@
                   @if (f.ordenesCompra.length) {
                     <span class="fp__secundario">OC {{ f.ordenesCompra.join(', ') }}</span>
                   }
+                  @if (f.cuadraOrdenCompra === true) {
+                    <span class="fp__oc fp__oc--ok" matTooltip="La remisión tiene los precios y cantidades de la OC"><mat-icon>check</mat-icon> Cuadra con la OC</span>
+                  } @else if (f.cuadraOrdenCompra === false) {
+                    <span class="fp__oc fp__oc--mal" matTooltip="La remisión no tiene los precios o cantidades de la OC">
+                      <mat-icon>warning</mat-icon>
+                      @if (f.diferenciaOrdenCompra) {
+                        OC {{ f.diferenciaOrdenCompra > 0 ? '+' : '' }}{{ f.diferenciaOrdenCompra | currency: 'COP' : 'symbol' : '1.0-0' }}
+                      } @else {
+                        Revisar OC
+                      }
+                    </span>
+                  }
                 </div>
               } @else {
                 <span class="fp__secundario">—</span>

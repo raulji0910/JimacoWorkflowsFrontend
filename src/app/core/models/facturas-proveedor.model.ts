@@ -28,6 +28,10 @@ export interface FacturaAutomatica {
   comparacion: ResultadoComparacion | null;
   diferenciasComparacion: string[];
   propuestaSegura: boolean | null;
+  // Tercer lado del cruce: lo recibido a precio de la OC y la diferencia con la remisión.
+  valorSegunOrdenCompra: number | null;
+  diferenciaOrdenCompra: number | null;
+  cuadraOrdenCompra: boolean | null;
 }
 
 export interface RemisionSinFactura {
@@ -120,6 +124,18 @@ export interface RenglonRemision {
   porcentajeIva: number;
   cuentaInventario: string | null;
   numeroOrdenCompra: number | null;
+  cantidadOrdenCompra: number | null;
+  valorUnitarioOrdenCompra: number | null;
+}
+
+export interface OrdenCompraCruce {
+  numero: number;
+  fecha: string | null;
+  emisor: string | null;
+  subtotal: number | null;
+  iva: number | null;
+  recibidoEnEstaFactura: number;
+  recibidoAPrecioOc: number;
 }
 
 export interface RemisionDetalle {
@@ -150,6 +166,7 @@ export interface DetalleFacturaAutomatica {
   propuesta: FcjPropuesta | null;
   retencionesXml: { reteFuente: number; reteIca: number; reteIva: number };
   facturaCompra: FacturaCompraRegistrada | null;
+  ordenesCompra: OrdenCompraCruce[] | null;
 }
 
 export type ActualizarConfiguracionFacturasProveedor = Pick<

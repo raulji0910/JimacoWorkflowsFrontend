@@ -39,8 +39,59 @@
       </div>
     }
 
-    <!-- Los tres documentos -->
+    <!-- El cruce de los tres: OC ↔ remisión ↔ factura -->
+    @if (d.remisiones.length) {
+      <section class="det__cruce" aria-label="Cruce de los tres documentos">
+        <div class="det__paso" [class.det__paso--mal]="d.factura.cuadraOrdenCompra === false">
+          <span class="det__paso-titulo"><mat-icon>shopping_cart</mat-icon> OC</span>
+          <strong>{{ d.factura.valorSegunOrdenCompra | currency: 'COP' : 'symbol' : '1.0-0' }}</strong>
+          <span class="det__secundario">lo recibido, a precio de la OC</span>
+        </div>
+        <div class="det__flecha" [class.det__flecha--mal]="d.factura.cuadraOrdenCompra === false">
+          <mat-icon>{{ d.factura.cuadraOrdenCompra === false ? 'error' : 'check_circle' }}</mat-icon>
+          <span>{{ d.factura.cuadraOrdenCompra === false ? (d.factura.diferenciaOrdenCompra === 0 ? 'Revisar' : 'Dif. ' + ((d.factura.diferenciaOrdenCompra ?? 0) | currency: 'COP' : 'symbol' : '1.0-0')) : 'Cuadra' }}</span>
+        </div>
+        <div class="det__paso">
+          <span class="det__paso-titulo"><mat-icon>local_shipping</mat-icon> Remisión</span>
+          <strong>{{ subtotalRemisiones() | currency: 'COP' : 'symbol' : '1.0-0' }}</strong>
+          <span class="det__secundario">RPJ {{ d.remisiones.map(r => r.numero).join(', ') }}</span>
+        </div>
+        <div class="det__flecha" [class.det__flecha--mal]="hayDiferencia()">
+          <mat-icon>{{ hayDiferencia() ? 'error' : 'check_circle' }}</mat-icon>
+          <span>{{ hayDiferencia() ? 'Dif. ' + ((d.factura.diferenciaSubtotal ?? 0) | currency: 'COP' : 'symbol' : '1.0-0') : 'Cuadra' }}</span>
+        </div>
+        <div class="det__paso" [class.det__paso--mal]="hayDiferencia()">
+          <span class="det__paso-titulo"><mat-icon>description</mat-icon> Factura</span>
+          <strong>{{ d.factura.subtotal | currency: 'COP' : 'symbol' : '1.0-0' }}</strong>
+          <span class="det__secundario">{{ d.factura.numero }} · antes de IVA</span>
+        </div>
+      </section>
+    }
+
+    <!-- Los documentos -->
     <section class="det__documentos">
+      @if (d.ordenesCompra?.length) {
+        <div class="det__doc">
+          <h3><mat-icon>shopping_cart</mat-icon> Orden(es) de compra</h3>
+          <dl>
+            @for (oc of d.ordenesCompra!; track oc.numero) {
+              <dt>OC {{ oc.numero }}{{ oc.fecha ? ' · ' + (oc.fecha | date: 'dd/MM') : '' }}</dt>
+              <dd>{{ oc.subtotal === null ? 'no sincronizada' : (oc.subtotal | currency: 'COP' : 'symbol' : '1.0-0') }}</dd>
+              <dt class="det__sub">Recibido en esta factura</dt>
+              <dd>
+                {{ oc.recibidoEnEstaFactura | currency: 'COP' : 'symbol' : '1.0-0' }}
+                @if (oc.recibidoAPrecioOc !== oc.recibidoEnEstaFactura) {
+                  <span class="det__secundario">(a precio OC {{ oc.recibidoAPrecioOc | currency: 'COP' : 'symbol' : '1.0-0' }})</span>
+                }
+              </dd>
+              @if (oc.emisor) {
+                <dt class="det__sub">Elaboró</dt><dd>{{ oc.emisor }}</dd>
+              }
+            }
+          </dl>
+        </div>
+      }
+
       <div class="det__doc">
         <h3><mat-icon>description</mat-icon> Factura del proveedor (XML)</h3>
         <dl>
@@ -166,27 +217,34 @@
         <div class="det__tabla-scroll">
           <table class="det__tabla">
             <thead>
-              <tr><th>RPJ</th><th>Producto</th><th class="det__num">Cant.</th><th class="det__num">Base</th><th class="det__num">IVA</th><th>Cuenta</th></tr>
+              <tr>
+                <th>RPJ</th><th>OC</th><th>Producto</th><th class="det__num">Cant. OC</th><th class="det__num">Cant.</th>
+                <th class="det__num">Precio OC</th><th class="det__num">Precio RPJ</th><th class="det__num">Base</th><th class="det__num">IVA</th><th>Cuenta</th>
+              </tr>
             </thead>
             <tbody>
               @for (rpj of d.remisiones; track rpj.numero) {
                 @for (r of rpj.renglones; track $index) {
                   <tr>
                     <td class="det__mono">{{ rpj.numero }}</td>
+                    <td class="det__mono" [class.det__malo]="!r.numeroOrdenCompra">{{ r.numeroOrdenCompra ?? 'Sin OC' }}</td>
                     <td>
                       {{ r.descripcion }}
                       @if (r.codigo) {
                         <span class="det__secundario">· {{ r.codigo }}</span>
                       }
                     </td>
-                    <td class="det__num">{{ r.cantidad | number: '1.0-2' }}</td>
+                    <td class="det__num">{{ r.cantidadOrdenCompra === null ? '—' : (r.cantidadOrdenCompra | number: '1.0-2') }}</td>
+                    <td class="det__num" [class.det__malo]="r.cantidadOrdenCompra !== null && r.cantidad > r.cantidadOrdenCompra">{{ r.cantidad | number: '1.0-2' }}</td>
+                    <td class="det__num">{{ r.valorUnitarioOrdenCompra === null ? '—' : (r.valorUnitarioOrdenCompra | currency: 'COP' : 'symbol' : '1.0-0') }}</td>
+                    <td class="det__num" [class.det__malo]="precioDistinto(r)">{{ r.valorUnitario | currency: 'COP' : 'symbol' : '1.0-0' }}</td>
                     <td class="det__num">{{ r.base | currency: 'COP' : 'symbol' : '1.0-0' }}</td>
                     <td class="det__num">{{ r.porcentajeIva | number: '1.0-2' }} %</td>
                     <td class="det__mono" [class.det__malo]="!r.cuentaInventario">{{ r.cuentaInventario ?? 'Sin cuenta' }}</td>
                   </tr>
                 }
               } @empty {
-                <tr><td colspan="6" class="det__secundario">Sin remisiones.</td></tr>
+                <tr><td colspan="10" class="det__secundario">Sin remisiones.</td></tr>
               }
             </tbody>
           </table>

@@ -5,7 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { FacturasProveedorService } from '../../core/services/facturas-proveedor.service';
-import { DetalleFacturaAutomatica, EstadoFacturaAutomatica } from '../../core/models/facturas-proveedor.model';
+import { DetalleFacturaAutomatica, EstadoFacturaAutomatica, RenglonRemision } from '../../core/models/facturas-proveedor.model';
 
 // Detalle de una factura: el XML, las remisiones con que cruzó, el asiento de la FCJ propuesta y, si
 // Contabilidad ya la grabó, lo que quedó en WO.
@@ -42,6 +42,11 @@ export class FacturaProveedorDetalleDialogComponent {
     const r = this.detalle()?.retencionesXml;
     return !!r && r.reteFuente + r.reteIca + r.reteIva > 0;
   });
+
+  // Precio de la remisión distinto al de la OC en más de un peso por el total del renglón.
+  precioDistinto(r: RenglonRemision): boolean {
+    return r.valorUnitarioOrdenCompra !== null && Math.abs(r.cantidad * (r.valorUnitario - r.valorUnitarioOrdenCompra)) > 1;
+  }
 
   constructor() {
     inject(FacturasProveedorService)

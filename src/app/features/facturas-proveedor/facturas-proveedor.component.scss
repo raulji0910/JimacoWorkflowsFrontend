@@ -300,6 +300,22 @@
     &--mal { color: var(--acento-revisar); }
   }
 
+  &__oc {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.75rem;
+
+    mat-icon {
+      font-size: 0.9rem;
+      width: 0.9rem;
+      height: 0.9rem;
+    }
+
+    &--ok { color: var(--acento-lista); }
+    &--mal { color: var(--acento-revisar); font-weight: 500; }
+  }
+
   &__antiguedad {
     font-variant-numeric: tabular-nums;
 
