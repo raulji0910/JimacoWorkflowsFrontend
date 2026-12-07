@@ -114,6 +114,10 @@
           <mat-icon matListItemIcon>request_quote</mat-icon>
           <span matListItemTitle>Config. de cotizaciones</span>
         </a>
+        <a mat-list-item routerLink="/facturas-proveedor" [queryParams]="{ parametros: 1 }" (click)="esMovil() && sidenav.close()">
+          <mat-icon matListItemIcon>request_quote</mat-icon>
+          <span matListItemTitle>Config. de facturas de proveedor</span>
+        </a>
       }
     </mat-nav-list>
 

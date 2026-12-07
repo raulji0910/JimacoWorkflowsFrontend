@@ -12,6 +12,7 @@ import { MatPaginatorIntl, MatPaginatorModule, PageEvent } from '@angular/materi
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatSortModule, Sort } from '@angular/material/sort';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { PaginadorEs } from '../../core/paginador-es';
@@ -80,6 +81,10 @@ export class FacturasProveedorComponent implements OnInit {
   // Fase 2: Contabilidad aprueba y el Sincronizador graba la FCJ en WO.
   readonly puedeAprobar = this.auth.puedeContabilizarFacturasProveedor();
   private refresco: ReturnType<typeof setTimeout> | null = null;
+  private readonly ruta = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  // Desde Administración → "Config. de facturas de proveedor" se llega con ?parametros=1: abre los parámetros.
+  private abrirParametrosAlCargar = this.ruta.snapshot.queryParamMap.has('parametros');
 
   readonly columnasFacturas = ['fecha', 'proveedor', 'factura', 'remisiones', 'retenciones', 'neto', 'estado'];
   readonly columnasRemisiones = ['fecha', 'dias', 'proveedor', 'rpj', 'oc', 'valor'];
@@ -294,6 +299,11 @@ export class FacturasProveedorComponent implements OnInit {
       next: (b) => {
         this.bandeja.set(b);
         this.cargando.set(false);
+        if (this.abrirParametrosAlCargar && this.esAdmin) {
+          this.abrirParametrosAlCargar = false;
+          this.router.navigate([], { queryParams: {}, replaceUrl: true });
+          this.parametros();
+        }
         this.seleccion.set(new Set());
         // Mientras haya aprobadas esperando al Sincronizador (corre cada minuto), se vuelve a consultar sola.
         if (this.refresco) clearTimeout(this.refresco);

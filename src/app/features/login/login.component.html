@@ -9,7 +9,18 @@
       <form class="login__form" (ngSubmit)="ingresar()">
         <mat-form-field appearance="outline" class="login__campo">
           <mat-label>Correo</mat-label>
-          <input id="email" matInput type="email" [(ngModel)]="email" name="email" required autocomplete="username" />
+          <input
+            #campoCorreo
+            id="email"
+            matInput
+            type="email"
+            [(ngModel)]="email"
+            (ngModelChange)="ajustarCorreo()"
+            (blur)="mostrarInicioCorreo()"
+            name="email"
+            required
+            autocomplete="username"
+          />
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="login__campo">

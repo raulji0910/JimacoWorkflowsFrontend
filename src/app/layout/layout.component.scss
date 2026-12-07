@@ -2,7 +2,8 @@
   height: 100vh;
 
   &__sidenav {
-    width: 15rem;
+    width: 17rem;
+    max-width: 85vw;
     display: flex;
     flex-direction: column;
     padding: 0.5rem 0;
@@ -71,6 +72,21 @@
     max-width: 75rem;
     margin: 0 auto;
   }
+}
+
+// Nombres de menú largos ("Facturas de proveedor", "Config. de cotizaciones"): dos líneas, nunca "…" (2026-12-07).
+:host ::ng-deep .layout__sidenav .mat-mdc-list-item {
+  height: auto;
+  min-height: 48px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+:host ::ng-deep .layout__sidenav .mdc-list-item__primary-text {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.25;
 }
 
 .activo {
