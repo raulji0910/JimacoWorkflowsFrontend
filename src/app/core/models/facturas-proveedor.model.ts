@@ -95,6 +95,8 @@ export interface ConfiguracionFacturasProveedor {
   crearEnWorldOffice: boolean;
   fechaActualizacion: string | null;
   actualizadoPor: string | null;
+  // Desde qué fecha toma el módulo facturas y remisiones ('yyyy-MM-dd').
+  fechaInicio: string;
 }
 
 export interface BandejaFacturasProveedor {
@@ -198,7 +200,14 @@ export interface DetalleFacturaAutomatica {
 
 export type ActualizarConfiguracionFacturasProveedor = Pick<
   ConfiguracionFacturasProveedor,
-  'toleranciaPesos' | 'valorUvt' | 'umbralReteFuenteUvt' | 'umbralReteIcaUvt' | 'tarifaReteFuente' | 'prefijoFacturaCompra' | 'crearEnWorldOffice'
+  | 'toleranciaPesos'
+  | 'valorUvt'
+  | 'umbralReteFuenteUvt'
+  | 'umbralReteIcaUvt'
+  | 'tarifaReteFuente'
+  | 'prefijoFacturaCompra'
+  | 'crearEnWorldOffice'
+  | 'fechaInicio'
 >;
 
 export interface AprobacionFactura {

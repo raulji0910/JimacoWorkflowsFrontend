@@ -20,6 +20,11 @@ import { ConfiguracionFacturasProveedor } from '../../core/models/facturas-prove
     <form (ngSubmit)="guardar()" #f="ngForm">
       <mat-dialog-content class="par">
         <mat-form-field appearance="outline">
+          <mat-label>Tomar información desde</mat-label>
+          <input matInput type="date" name="fechaInicio" [(ngModel)]="valores.fechaInicio" min="2026-01-01" required />
+          <mat-hint>Facturas y remisiones desde esta fecha. Lo anterior no aparece en las bandejas.</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
           <mat-label>Tolerancia (faltante o sobrante)</mat-label>
           <span matTextPrefix>$&nbsp;</span>
           <input matInput type="number" name="tolerancia" [(ngModel)]="valores.toleranciaPesos" min="0" max="100000" required />
@@ -95,7 +100,8 @@ export class ParametrosFacturasProveedorDialogComponent {
     umbralReteIcaUvt: this.data.umbralReteIcaUvt,
     tarifaReteFuente: this.data.tarifaReteFuente,
     prefijoFacturaCompra: this.data.prefijoFacturaCompra,
-    crearEnWorldOffice: this.data.crearEnWorldOffice
+    crearEnWorldOffice: this.data.crearEnWorldOffice,
+    fechaInicio: this.data.fechaInicio
   };
 
   guardar(): void {
