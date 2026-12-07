@@ -110,7 +110,8 @@ export const puedeVerFacturasProveedorGuard: CanActivateFn = () => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  if (authService.puedeVerConciliacion() || authService.puedeContabilizarFacturasProveedor()) return true;
+  // El administrador entra siempre (los parámetros están en esta pantalla; 2026-12-07, en producción no tenía otro permiso).
+  if (authService.esAdmin() || authService.puedeVerConciliacion() || authService.puedeContabilizarFacturasProveedor()) return true;
 
   router.navigate(['/pendientes']);
   return false;

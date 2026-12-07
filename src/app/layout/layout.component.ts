@@ -50,7 +50,8 @@ export class LayoutComponent {
   readonly puedeVerPagos = this.authService.puedeVerPagos();
   readonly puedeVerConciliacion = this.authService.puedeVerConciliacion();
   // Facturas de proveedor: quien concilia o quien aprueba las FCJ (rol "Contabiliza facturas de proveedor").
-  readonly puedeVerFacturasProveedor = this.puedeVerConciliacion || this.authService.puedeContabilizarFacturasProveedor();
+  readonly puedeVerFacturasProveedor =
+    this.authService.esAdmin() || this.puedeVerConciliacion || this.authService.puedeContabilizarFacturasProveedor();
   readonly puedeCrearCotizaciones = this.authService.puedeCrearCotizaciones();
   readonly puedeVerCajas = this.authService.puedeVerCajas();
   readonly puedeVerSeguimientoPagos = this.authService.puedeVerSeguimientoPagos();
