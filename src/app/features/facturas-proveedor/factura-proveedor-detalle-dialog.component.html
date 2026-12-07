@@ -1,0 +1,209 @@
+@if (detalle(); as d) {
+  <h2 mat-dialog-title class="det__titulo">
+    <span>Factura {{ d.factura.numero }}</span>
+    <span [class]="'det__estado det__estado--' + d.factura.estado.toLowerCase()">{{ etiquetas[d.factura.estado] }}</span>
+  </h2>
+  <mat-dialog-content class="det">
+    <p class="det__proveedor">
+      <strong>{{ d.factura.nombreProveedor }}</strong> · NIT {{ d.factura.nitProveedor }} · {{ d.factura.fechaEmision | date: 'dd/MM/yyyy' }}
+    </p>
+    <p class="det__detalle">{{ d.factura.detalle }}</p>
+
+    @if (d.factura.diferenciasComparacion.length) {
+      <div class="det__aviso det__aviso--comparacion">
+        <mat-icon>compare_arrows</mat-icon>
+        <div>
+          <strong>Distinto a la FCJ {{ d.factura.facturaCompraNumero }} grabada en WO</strong>
+          <ul>
+            @for (x of d.factura.diferenciasComparacion; track x) {
+              <li>{{ x }}</li>
+            }
+          </ul>
+        </div>
+      </div>
+    } @else if (d.factura.comparacion === 'Coincide') {
+      <div class="det__aviso det__aviso--ok">
+        <mat-icon>check_circle</mat-icon>
+        <strong>La propuesta es igual a la FCJ {{ d.factura.facturaCompraNumero }} que grabó Contabilidad.</strong>
+      </div>
+    }
+
+    @if (d.propuesta?.avisos?.length) {
+      <div class="det__aviso">
+        <mat-icon>rule</mat-icon>
+        <ul>
+          @for (a of d.propuesta!.avisos; track a) {
+            <li>{{ a }}</li>
+          }
+        </ul>
+      </div>
+    }
+
+    <!-- Los tres documentos -->
+    <section class="det__documentos">
+      <div class="det__doc">
+        <h3><mat-icon>description</mat-icon> Factura del proveedor (XML)</h3>
+        <dl>
+          <dt>Subtotal</dt><dd>{{ d.factura.subtotal | currency: 'COP' : 'symbol' : '1.0-2' }}</dd>
+          <dt>IVA</dt><dd>{{ d.factura.iva | currency: 'COP' : 'symbol' : '1.0-0' }}</dd>
+          <dt>Total</dt><dd><strong>{{ d.factura.total | currency: 'COP' : 'symbol' : '1.0-0' }}</strong></dd>
+          @if (xmlTraeRetenciones()) {
+            <dt>Retenciones en el XML</dt>
+            <dd>
+              Fuente {{ d.retencionesXml.reteFuente | currency: 'COP' : 'symbol' : '1.0-0' }} · ICA
+              {{ d.retencionesXml.reteIca | currency: 'COP' : 'symbol' : '1.0-0' }}
+              @if (d.retencionesXml.reteIva) {
+                · IVA {{ d.retencionesXml.reteIva | currency: 'COP' : 'symbol' : '1.0-0' }}
+              }
+            </dd>
+          } @else {
+            <dt>Retenciones en el XML</dt><dd class="det__secundario">No trae</dd>
+          }
+        </dl>
+      </div>
+
+      <div class="det__doc">
+        <h3><mat-icon>local_shipping</mat-icon> Remisiones (RPJ)</h3>
+        @if (d.remisiones.length) {
+          <dl>
+            <dt>RPJ</dt><dd>{{ d.remisiones.map(r => r.numero).join(', ') }}</dd>
+            <dt>OC</dt><dd>{{ d.factura.ordenesCompra.join(', ') || '—' }}</dd>
+            <dt>Subtotal</dt><dd>{{ subtotalRemisiones() | currency: 'COP' : 'symbol' : '1.0-2' }}</dd>
+            <dt>IVA</dt><dd>{{ ivaRemisiones() | currency: 'COP' : 'symbol' : '1.0-0' }}</dd>
+            @if (d.factura.diferenciaSubtotal !== null) {
+              <dt>Diferencia con el XML</dt>
+              <dd [class.det__malo]="hayDiferencia()">
+                {{ d.factura.diferenciaSubtotal + (d.factura.diferenciaIva ?? 0) | currency: 'COP' : 'symbol' : '1.0-0' }}
+              </dd>
+            }
+          </dl>
+        } @else {
+          <p class="det__secundario">Sin remisiones.</p>
+        }
+      </div>
+
+      @if (d.facturaCompra; as fc) {
+        <div class="det__doc">
+          <h3><mat-icon>inventory</mat-icon> FCJ {{ fc.numero }} grabada en WO</h3>
+          <dl>
+            <dt>Fecha</dt><dd>{{ fc.fecha | date: 'dd/MM/yyyy' }}</dd>
+            <dt>Base / IVA</dt><dd>{{ fc.base | currency: 'COP' : 'symbol' : '1.0-0' }} / {{ fc.iva | currency: 'COP' : 'symbol' : '1.0-0' }}</dd>
+            <dt>Retenciones</dt>
+            <dd>
+              Fuente {{ fc.reteFuente | currency: 'COP' : 'symbol' : '1.0-0' }} · ICA {{ fc.reteIca | currency: 'COP' : 'symbol' : '1.0-0' }}
+              @if (fc.reteIva) {
+                · IVA {{ fc.reteIva | currency: 'COP' : 'symbol' : '1.0-0' }}
+              }
+            </dd>
+            <dt>A pagar</dt><dd><strong>{{ fc.neto | currency: 'COP' : 'symbol' : '1.0-0' }}</strong> · {{ fc.contado ? 'Caja (contado)' : 'Proveedores' }}</dd>
+          </dl>
+        </div>
+      }
+    </section>
+
+    <!-- Asiento propuesto -->
+    @if (d.propuesta; as p) {
+      <section class="det__seccion">
+        <h3>{{ d.factura.estado === 'Registrada' ? 'FCJ que habría propuesto el sistema' : 'FCJ propuesta' }}</h3>
+        <div class="det__tabla-scroll">
+          <table class="det__tabla">
+            <thead>
+              <tr><th>Cuenta</th><th>Concepto</th><th class="det__num">Débito</th><th class="det__num">Crédito</th></tr>
+            </thead>
+            <tbody>
+              @for (l of p.asiento; track $index) {
+                <tr>
+                  <td class="det__mono">{{ l.cuenta }}</td>
+                  <td>{{ l.concepto }}</td>
+                  <td class="det__num">{{ l.debito ? (l.debito | currency: 'COP' : 'symbol' : '1.0-2') : '' }}</td>
+                  <td class="det__num">{{ l.credito ? (l.credito | currency: 'COP' : 'symbol' : '1.0-2') : '' }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="2">Sumas iguales · Nota: <em>{{ p.nota }}</em></td>
+                <td class="det__num">{{ totalDebito() | currency: 'COP' : 'symbol' : '1.0-2' }}</td>
+                <td class="det__num">{{ totalCredito() | currency: 'COP' : 'symbol' : '1.0-2' }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <ul class="det__criterios">
+          <li><strong>Retención en la fuente:</strong> {{ p.criterioReteFuente }}</li>
+          <li><strong>ReteICA:</strong> {{ p.criterioReteIca }}</li>
+        </ul>
+      </section>
+    }
+
+    <!-- Renglones -->
+    <section class="det__renglones">
+      <div class="det__seccion">
+        <h3>Renglones de la factura (XML)</h3>
+        <div class="det__tabla-scroll">
+          <table class="det__tabla">
+            <thead>
+              <tr><th>Descripción</th><th class="det__num">Cant.</th><th class="det__num">Subtotal</th><th class="det__num">IVA</th></tr>
+            </thead>
+            <tbody>
+              @for (r of d.renglonesFactura; track $index) {
+                <tr>
+                  <td>{{ r.descripcion }}</td>
+                  <td class="det__num">{{ r.cantidad | number: '1.0-2' }}</td>
+                  <td class="det__num">{{ r.subtotal | currency: 'COP' : 'symbol' : '1.0-0' }}</td>
+                  <td class="det__num">{{ r.porcentajeIva === null ? '—' : (r.porcentajeIva | number: '1.0-2') + ' %' }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4" class="det__secundario">El XML no trae renglones.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="det__seccion">
+        <h3>Renglones de las remisiones</h3>
+        <div class="det__tabla-scroll">
+          <table class="det__tabla">
+            <thead>
+              <tr><th>RPJ</th><th>Producto</th><th class="det__num">Cant.</th><th class="det__num">Base</th><th class="det__num">IVA</th><th>Cuenta</th></tr>
+            </thead>
+            <tbody>
+              @for (rpj of d.remisiones; track rpj.numero) {
+                @for (r of rpj.renglones; track $index) {
+                  <tr>
+                    <td class="det__mono">{{ rpj.numero }}</td>
+                    <td>
+                      {{ r.descripcion }}
+                      @if (r.codigo) {
+                        <span class="det__secundario">· {{ r.codigo }}</span>
+                      }
+                    </td>
+                    <td class="det__num">{{ r.cantidad | number: '1.0-2' }}</td>
+                    <td class="det__num">{{ r.base | currency: 'COP' : 'symbol' : '1.0-0' }}</td>
+                    <td class="det__num">{{ r.porcentajeIva | number: '1.0-2' }} %</td>
+                    <td class="det__mono" [class.det__malo]="!r.cuentaInventario">{{ r.cuentaInventario ?? 'Sin cuenta' }}</td>
+                  </tr>
+                }
+              } @empty {
+                <tr><td colspan="6" class="det__secundario">Sin remisiones.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </mat-dialog-content>
+} @else {
+  <h2 mat-dialog-title>Factura de proveedor</h2>
+  <mat-dialog-content>
+    @if (error(); as e) {
+      <p class="det__malo">{{ e }}</p>
+    } @else {
+      <mat-progress-bar mode="indeterminate" />
+    }
+  </mat-dialog-content>
+}
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cerrar</button>
+</mat-dialog-actions>

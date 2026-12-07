@@ -1,0 +1,263 @@
+<div class="fp">
+  <header class="fp__header">
+    <div>
+      <h2>Facturas de proveedor</h2>
+      <p class="fp__descripcion">
+        XML de la DIAN cruzados con las remisiones de proveedor (RPJ) y las OC de World Office. El sistema propone la factura de compra
+        (FCJ): renglones, IVA, retenciones y cuenta.
+      </p>
+    </div>
+    <div class="fp__header-acciones">
+      @if (bandeja(); as b) {
+        <span class="fp__sync" matTooltip="Última vez que el Sincronizador subió las remisiones de World Office">
+          <mat-icon>sync</mat-icon>
+          {{ b.ultimaSincronizacionRemisiones ? (b.ultimaSincronizacionRemisiones | date: 'dd/MM h:mm a') : 'Nunca' }}
+        </span>
+      }
+      @if (esAdmin) {
+        <button mat-stroked-button (click)="parametros()" [disabled]="!bandeja()">
+          <mat-icon>tune</mat-icon>
+          Parámetros
+        </button>
+      }
+    </div>
+  </header>
+
+  <p class="fp__fase">
+    <mat-icon>science</mat-icon>
+    <span>
+      <strong>Fase de validación:</strong> todavía no se graba nada en World Office. Las facturas que Contabilidad ya registró se comparan
+      contra lo que habría propuesto el sistema.
+      @if (validacion().total > 0) {
+        De las {{ validacion().listas | number }} que habrían quedado listas,
+        <strong>{{ validacion().listasCoinciden | number }} coinciden</strong> exactamente con la FCJ grabada.
+      }
+    </span>
+  </p>
+
+  <section class="fp__panel fp__filtros">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="fp__campo--rango">
+      <mat-label>Fecha de factura</mat-label>
+      <mat-date-range-input [rangePicker]="rango">
+        <input matStartDate [(ngModel)]="desde" placeholder="Desde" />
+        <input matEndDate [(ngModel)]="hasta" placeholder="Hasta" />
+      </mat-date-range-input>
+      <mat-datepicker-toggle matIconSuffix [for]="rango" />
+      <mat-date-range-picker #rango />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="fp__campo--texto">
+      <mat-label>Proveedor, NIT, factura, RPJ u OC</mat-label>
+      <mat-icon matPrefix>search</mat-icon>
+      <input matInput [ngModel]="texto()" (ngModelChange)="cambiarTexto($event)" />
+    </mat-form-field>
+
+    <button mat-flat-button (click)="cargar()" [disabled]="cargando()">
+      <mat-icon>refresh</mat-icon>
+      Consultar
+    </button>
+  </section>
+
+  @if (cargando()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (bandeja()) {
+    <section class="fp__tarjetas">
+      @for (t of tarjetas(); track t.filtro) {
+        <button
+          type="button"
+          [class]="'fp__tarjeta fp__tarjeta--' + t.filtro.toLowerCase()"
+          [class.fp__tarjeta--activa]="filtro() === t.filtro"
+          [attr.aria-pressed]="filtro() === t.filtro"
+          (click)="seleccionar(t.filtro)"
+        >
+          <span class="fp__tarjeta-titulo">
+            <mat-icon>{{ t.icono }}</mat-icon>
+            {{ t.titulo }}
+          </span>
+          <span class="fp__tarjeta-cantidad">{{ t.cantidad | number }}</span>
+          <span class="fp__tarjeta-ayuda">{{ t.ayuda }}</span>
+        </button>
+      }
+    </section>
+
+    <section class="fp__panel fp__tabla">
+      @if (filtro() === 'Registrada') {
+        <div class="fp__subfiltro" role="group" aria-label="Comparación con la FCJ grabada">
+          <span>Comparación con lo grabado:</span>
+          @for (o of opcionesComparacion; track o.valor) {
+            <button
+              type="button"
+              class="fp__chip"
+              [class.fp__chip--activo]="comparacion() === o.valor"
+              [attr.aria-pressed]="comparacion() === o.valor"
+              (click)="cambiarComparacion(o.valor)"
+            >
+              {{ o.titulo }} ({{ conteoComparacion()[o.valor] | number }})
+            </button>
+          }
+        </div>
+      }
+
+      @if (totalFilas() === 0) {
+        <p class="fp__vacio">
+          <mat-icon>inbox</mat-icon>
+          No hay nada en esta bandeja con estos filtros.
+        </p>
+      } @else if (filtro() === 'RemisionesSinFactura') {
+        <p class="fp__explicacion">
+          <mat-icon>info</mat-icon>
+          Mercancía recibida en World Office (RPJ) que todavía no tiene factura de compra y para la que no llegó un XML que cuadre.
+        </p>
+        <table mat-table [dataSource]="paginaRemisiones()" class="tabla-responsiva">
+          <ng-container matColumnDef="fecha">
+            <th mat-header-cell *matHeaderCellDef>Fecha RPJ</th>
+            <td mat-cell *matCellDef="let r" data-label="Fecha RPJ">{{ r.fecha | date: 'dd/MM/yyyy' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="dias">
+            <th mat-header-cell *matHeaderCellDef>Antigüedad</th>
+            <td mat-cell *matCellDef="let r" data-label="Antigüedad"><span [class]="claseRemision(r)">{{ r.dias }} días</span></td>
+          </ng-container>
+          <ng-container matColumnDef="proveedor">
+            <th mat-header-cell *matHeaderCellDef>Proveedor</th>
+            <td mat-cell *matCellDef="let r" data-label="Proveedor">
+              <div class="fp__dos-lineas">
+                {{ r.nombreProveedor }}
+                <span class="fp__secundario">NIT {{ r.nitProveedor }}</span>
+              </div>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="rpj">
+            <th mat-header-cell *matHeaderCellDef>RPJ</th>
+            <td mat-cell *matCellDef="let r" data-label="RPJ">
+              <div class="fp__dos-lineas">
+                <span class="fp__mono">{{ r.numero }}</span>
+                @if (r.elaboro) {
+                  <span class="fp__secundario">{{ r.elaboro }}</span>
+                }
+              </div>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="oc">
+            <th mat-header-cell *matHeaderCellDef>OC</th>
+            <td mat-cell *matCellDef="let r" data-label="OC" class="fp__mono">{{ r.ordenesCompra.join(', ') || '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="valor">
+            <th mat-header-cell *matHeaderCellDef class="fp__num">Valor con IVA</th>
+            <td mat-cell *matCellDef="let r" data-label="Valor con IVA" class="fp__num">{{ r.subtotal + r.iva | currency: 'COP' : 'symbol' : '1.0-0' }}</td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="columnasRemisiones; sticky: true"></tr>
+          <tr mat-row *matRowDef="let r; columns: columnasRemisiones"></tr>
+        </table>
+      } @else {
+        <table mat-table [dataSource]="paginaFacturas()" class="tabla-responsiva">
+          <ng-container matColumnDef="fecha">
+            <th mat-header-cell *matHeaderCellDef>Fecha</th>
+            <td mat-cell *matCellDef="let f" data-label="Fecha">{{ f.fechaEmision | date: 'dd/MM/yyyy' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="proveedor">
+            <th mat-header-cell *matHeaderCellDef>Proveedor</th>
+            <td mat-cell *matCellDef="let f" data-label="Proveedor">
+              <div class="fp__dos-lineas">
+                {{ f.nombreProveedor }}
+                <span class="fp__secundario">NIT {{ f.nitProveedor }}</span>
+              </div>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="factura">
+            <th mat-header-cell *matHeaderCellDef>Factura</th>
+            <td mat-cell *matCellDef="let f" data-label="Factura">
+              <div class="fp__dos-lineas">
+                <span class="fp__mono">{{ f.numero }}</span>
+                <span class="fp__secundario">{{ f.total | currency: 'COP' : 'symbol' : '1.0-0' }}</span>
+              </div>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="remisiones">
+            <th mat-header-cell *matHeaderCellDef>RPJ / OC</th>
+            <td mat-cell *matCellDef="let f" data-label="RPJ / OC">
+              @if (f.remisiones.length) {
+                <div class="fp__dos-lineas">
+                  <span class="fp__mono">RPJ {{ f.remisiones.join(', ') }}</span>
+                  @if (f.ordenesCompra.length) {
+                    <span class="fp__secundario">OC {{ f.ordenesCompra.join(', ') }}</span>
+                  }
+                </div>
+              } @else {
+                <span class="fp__secundario">—</span>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="retenciones">
+            <th mat-header-cell *matHeaderCellDef class="fp__num">Retenciones</th>
+            <td mat-cell *matCellDef="let f" data-label="Retenciones" class="fp__num">
+              @if (f.reteFuente !== null) {
+                <div class="fp__dos-lineas fp__dos-lineas--derecha">
+                  <span matTooltip="Retención en la fuente">{{ f.reteFuente | currency: 'COP' : 'symbol' : '1.0-0' }}</span>
+                  @if (f.reteIca) {
+                    <span class="fp__secundario" matTooltip="ReteICA">ICA {{ f.reteIca | currency: 'COP' : 'symbol' : '1.0-0' }}</span>
+                  }
+                </div>
+              } @else {
+                <span class="fp__secundario">—</span>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="neto">
+            <th mat-header-cell *matHeaderCellDef class="fp__num">A pagar</th>
+            <td mat-cell *matCellDef="let f" data-label="A pagar" class="fp__num">
+              @if (f.netoAPagar !== null) {
+                <div class="fp__dos-lineas fp__dos-lineas--derecha">
+                  <strong>{{ f.netoAPagar | currency: 'COP' : 'symbol' : '1.0-0' }}</strong>
+                  <span class="fp__secundario">{{ f.contado ? 'Caja (contado)' : 'Proveedores' }}</span>
+                </div>
+              } @else {
+                <span class="fp__secundario">—</span>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="estado">
+            <th mat-header-cell *matHeaderCellDef>Estado</th>
+            <td mat-cell *matCellDef="let f" data-label="Estado">
+              <div class="fp__dos-lineas">
+                <span [class]="'fp__estado fp__estado--' + f.estado.toLowerCase()">{{ etiqueta(f.estado) }}</span>
+                @if (f.estado === 'Registrada') {
+                  @switch (f.comparacion) {
+                    @case ('Coincide') {
+                      <span class="fp__comparacion fp__comparacion--ok"><mat-icon>check</mat-icon> FCJ {{ f.facturaCompraNumero }} igual</span>
+                    }
+                    @case ('Difiere') {
+                      <span class="fp__comparacion fp__comparacion--mal" [matTooltip]="f.diferenciasComparacion.join('\n')">
+                        <mat-icon>compare_arrows</mat-icon> FCJ {{ f.facturaCompraNumero }} distinta
+                      </span>
+                    }
+                    @default {
+                      <span class="fp__secundario">FCJ {{ f.facturaCompraNumero }} a mano</span>
+                    }
+                  }
+                } @else if (diferencia(f); as d) {
+                  <span class="fp__secundario">Dif. {{ d | currency: 'COP' : 'symbol' : '1.0-0' }}</span>
+                } @else if (f.avisos.length) {
+                  <span class="fp__secundario fp__recorte" [matTooltip]="f.avisos.join('\n')">{{ f.avisos[0] }}</span>
+                }
+              </div>
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="columnasFacturas; sticky: true"></tr>
+          <tr mat-row *matRowDef="let f; columns: columnasFacturas" class="fp__fila" (click)="abrir(f)"></tr>
+        </table>
+      }
+
+      @if (totalFilas() > 0) {
+        <mat-paginator
+          [length]="totalFilas()"
+          [pageIndex]="pageIndex()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="[25, 50, 100]"
+          (page)="cambiarPagina($event)"
+        />
+      }
+    </section>
+  }
+</div>

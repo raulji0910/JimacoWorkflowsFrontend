@@ -79,6 +79,10 @@
           <mat-icon matListItemIcon>receipt_long</mat-icon>
           <span matListItemTitle>Conciliación</span>
         </a>
+        <a mat-list-item routerLink="/facturas-proveedor" routerLinkActive="activo" (click)="esMovil() && sidenav.close()">
+          <mat-icon matListItemIcon>request_quote</mat-icon>
+          <span matListItemTitle>Facturas de proveedor</span>
+        </a>
       }
 
       @if (esAdmin) {

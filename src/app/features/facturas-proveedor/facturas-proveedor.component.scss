@@ -1,0 +1,346 @@
+// Facturas de proveedor automáticas: misma familia visual que Conciliación (paneles, tarjetas-filtro).
+.fp {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  --acento-lista: #2e7d32;
+  --acento-revisar: #ef6c00;
+  --acento-diferencia: var(--mat-sys-error);
+  --acento-falta: #1565c0;
+  --acento-manual: #6d4c41;
+  --acento-registrada: #00838f;
+  --acento-rpj: #6a1b9a;
+
+  h2 {
+    margin: 0;
+    font: var(--mat-sys-headline-small);
+  }
+
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  &__header-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  &__descripcion,
+  &__secundario {
+    color: var(--mat-sys-on-surface-variant);
+    margin: 0;
+  }
+
+  &__descripcion {
+    margin-top: 0.25rem;
+    max-width: 70ch;
+  }
+
+  &__secundario {
+    font-size: 0.8rem;
+  }
+
+  &__sync {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    background-color: var(--mat-sys-surface-container);
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 0.8rem;
+
+    mat-icon {
+      font-size: 1rem;
+      width: 1rem;
+      height: 1rem;
+    }
+  }
+
+  &__fase {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border-radius: 12px;
+    background-color: color-mix(in srgb, var(--acento-registrada) 9%, var(--mat-sys-surface));
+    border: 1px solid color-mix(in srgb, var(--acento-registrada) 35%, transparent);
+    font-size: 0.9rem;
+
+    mat-icon {
+      color: var(--acento-registrada);
+      flex: none;
+    }
+  }
+
+  &__panel {
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 12px;
+    background-color: var(--mat-sys-surface);
+  }
+
+  &__filtros {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem;
+  }
+
+  &__campo--rango {
+    width: 15rem;
+  }
+
+  &__campo--texto {
+    flex: 1 1 18rem;
+  }
+
+  &__tarjetas {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  &__tarjeta {
+    --acento: var(--mat-sys-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-left: 4px solid var(--acento);
+    border-radius: 12px;
+    background-color: var(--mat-sys-surface);
+    color: var(--mat-sys-on-surface);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: box-shadow 0.15s, background-color 0.15s;
+
+    &:hover {
+      box-shadow: var(--mat-sys-level2);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--acento);
+      outline-offset: 2px;
+    }
+
+    &--lista { --acento: var(--acento-lista); }
+    &--revisarretenciones { --acento: var(--acento-revisar); }
+    &--diferencia { --acento: var(--acento-diferencia); }
+    &--faltaremision { --acento: var(--acento-falta); }
+    &--manual { --acento: var(--acento-manual); }
+    &--registrada { --acento: var(--acento-registrada); }
+    &--remisionessinfactura { --acento: var(--acento-rpj); }
+
+    &--activa {
+      border-color: var(--acento);
+      background-color: color-mix(in srgb, var(--acento) 9%, var(--mat-sys-surface));
+      box-shadow: var(--mat-sys-level1);
+    }
+  }
+
+  &__tarjeta-titulo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--mat-sys-on-surface-variant);
+
+    mat-icon {
+      color: var(--acento);
+      font-size: 1.15rem;
+      width: 1.15rem;
+      height: 1.15rem;
+    }
+  }
+
+  &__tarjeta-cantidad {
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__tarjeta-ayuda {
+    font-size: 0.75rem;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  &__tabla {
+    overflow: clip;
+  }
+
+  &__subfiltro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    font-size: 0.85rem;
+  }
+
+  &__chip {
+    padding: 0.3rem 0.8rem;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    &--activo {
+      border-color: var(--acento-registrada);
+      background-color: color-mix(in srgb, var(--acento-registrada) 12%, transparent);
+      font-weight: 500;
+    }
+  }
+
+  &__explicacion {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 0.85rem;
+  }
+
+  &__vacio {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 2.5rem 1rem;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  &__fila {
+    cursor: pointer;
+
+    &:hover {
+      background-color: var(--mat-sys-surface-container-low);
+    }
+  }
+
+  &__dos-lineas {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+
+    &--derecha {
+      align-items: flex-end;
+    }
+  }
+
+  &__mono {
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+  }
+
+  &__num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__recorte {
+    max-width: 18rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__estado {
+    --acento: var(--mat-sys-primary);
+    align-self: flex-start;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--acento);
+    background-color: color-mix(in srgb, var(--acento) 13%, transparent);
+    white-space: nowrap;
+
+    &--lista { --acento: var(--acento-lista); }
+    &--revisarretenciones { --acento: var(--acento-revisar); }
+    &--diferencia { --acento: var(--acento-diferencia); }
+    &--faltaremision { --acento: var(--acento-falta); }
+    &--manual { --acento: var(--acento-manual); }
+    &--registrada { --acento: var(--acento-registrada); }
+  }
+
+  &__comparacion {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.78rem;
+
+    mat-icon {
+      font-size: 0.95rem;
+      width: 0.95rem;
+      height: 0.95rem;
+    }
+
+    &--ok { color: var(--acento-lista); }
+    &--mal { color: var(--acento-revisar); }
+  }
+
+  &__antiguedad {
+    font-variant-numeric: tabular-nums;
+
+    &--alerta {
+      color: var(--mat-sys-error);
+      font-weight: 500;
+    }
+  }
+}
+
+@media (max-width: 1600px) {
+  .fp__tarjetas {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .fp__tarjetas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .fp__recorte {
+    max-width: none;
+    white-space: normal;
+  }
+
+  .fp__dos-lineas--derecha {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 600px) {
+  .fp {
+    &__campo--rango,
+    &__campo--texto {
+      width: 100%;
+      flex: 1 1 100%;
+    }
+
+    &__tarjetas {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}

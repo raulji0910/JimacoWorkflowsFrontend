@@ -101,6 +101,12 @@ export const routes: Routes = [
         canActivate: [puedeVerConciliacionGuard]
       },
       {
+        // Facturas de proveedor automáticas: XML ↔ RPJ ↔ OC y la FCJ propuesta (2026-12-04, fase 1 sin grabar en WO).
+        path: 'facturas-proveedor',
+        loadComponent: () => import('./features/facturas-proveedor/facturas-proveedor.component').then((m) => m.FacturasProveedorComponent),
+        canActivate: [puedeVerConciliacionGuard]
+      },
+      {
         // Cotizaciones armadas en el portal y creadas en World Office (2026-11-25).
         path: 'cotizaciones',
         loadComponent: () => import('./features/cotizaciones/cotizaciones-list.component').then((m) => m.CotizacionesListComponent),
