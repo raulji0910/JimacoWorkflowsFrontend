@@ -681,7 +681,9 @@ interface FilaOtroGasto {
               <div class="dlg__crece">
                 <strong>OC {{ o.numeroReferencia }}</strong> · {{ o.proveedor }}
                 <div class="dlg__tenue">Valor de la OC: {{ o.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
-                  @if (pagos()[i] !== null && pagos()[i] !== round(o.valor)) {
+                  @if (pagos()[i] === 0) {
+                    <span class="dlg__diferencia">· no se usó: se devuelven {{ o.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</span>
+                  } @else if (pagos()[i] !== null && pagos()[i] !== round(o.valor)) {
                     <span class="dlg__diferencia">· cobraron {{ abs((pagos()[i] ?? 0) - round(o.valor)) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
                       {{ (pagos()[i] ?? 0) > round(o.valor) ? 'de más' : 'de menos' }}</span>
                   }
@@ -828,7 +830,8 @@ export class LegalizarGiroDialogComponent {
     let utilizado: number | null;
     if (this.esOc) {
       const pagos = this.pagos();
-      if (pagos.some((p) => p === null || p <= 0)) return { ok: false, texto: 'Escribe lo pagado por cada OC.' };
+      // 0 = el vale no se usó para esa OC (2026-12-07): vale, con el motivo en la nota.
+      if (pagos.some((p) => p === null || p < 0)) return { ok: false, texto: 'Escribe lo pagado por cada OC (0 si no se usó).' };
       if (this.otros().some((g) => g.conceptoId === null || !g.valor || g.valor <= 0))
         return { ok: false, texto: 'Completa el concepto y el valor de cada gasto adicional (o quítalo).' };
       utilizado = pagos.reduce<number>((s, p) => s + (p ?? 0), 0) + this.totalOtros();
@@ -930,7 +933,9 @@ export type AccionGiro = 'legalizar' | 'vuelta' | 'anular' | 'corregir';
             <dd>
               @for (o of g.ordenesCompra; track o.instanciaDocumentoId) {
                 <div>OC {{ o.numeroReferencia }} · {{ o.proveedor }} · {{ o.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
-                  @if (round(o.valorPagado) !== round(o.valor)) {
+                  @if (o.valorPagado === 0) {
+                    → <strong>no se usó</strong>&nbsp;<span class="dlg__diferencia">(se devolvieron {{ o.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }})&nbsp;</span>
+                  } @else if (round(o.valorPagado) !== round(o.valor)) {
                     → <strong>pagado {{ o.valorPagado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>&nbsp;<span class="dlg__diferencia">({{ abs(round(o.valorPagado) - round(o.valor)) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }} {{ o.valorPagado > o.valor ? 'de más' : 'de menos' }})&nbsp;</span>
                   }
                   <span class="dlg__tenue">({{ o.pasoActual ?? 'aprobada' }})</span></div>
