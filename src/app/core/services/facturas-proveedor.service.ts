@@ -8,7 +8,8 @@ import {
   BandejaFacturasProveedor,
   CrearFacturasCompraResultado,
   ConfiguracionFacturasProveedor,
-  DetalleFacturaAutomatica
+  DetalleFacturaAutomatica,
+  DetalleRemisionSinFactura
 } from '../models/facturas-proveedor.model';
 
 @Injectable({ providedIn: 'root' })
@@ -24,6 +25,10 @@ export class FacturasProveedorService {
 
   detalle(facturaId: number): Observable<DetalleFacturaAutomatica> {
     return this.http.get<DetalleFacturaAutomatica>(`${this.baseUrl}/${facturaId}`);
+  }
+
+  detalleRemision(idAsientoContable: number): Observable<DetalleRemisionSinFactura> {
+    return this.http.get<DetalleRemisionSinFactura>(`${this.baseUrl}/remisiones/${idAsientoContable}`);
   }
 
   /** Fase 2: aprobar → el Sincronizador graba la FCJ en WO. */

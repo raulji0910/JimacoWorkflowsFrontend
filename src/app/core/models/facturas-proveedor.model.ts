@@ -59,6 +59,16 @@ export interface RemisionSinFactura {
   ordenesCompra: number[];
   dias: number;
   elaboro: string | null;
+  idAsientoContable: number;
+}
+
+export interface DetalleRemisionSinFactura {
+  remision: RemisionSinFactura;
+  detalle: RemisionDetalle;
+  ordenesCompra: OrdenCompraCruce[];
+  valorSegunOrdenCompra: number;
+  cuadraOrdenCompra: boolean;
+  facturasDelProveedor: FacturaAutomatica[];
 }
 
 export interface ResumenFacturasAutomaticas {

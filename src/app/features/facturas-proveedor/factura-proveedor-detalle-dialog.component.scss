@@ -133,6 +133,40 @@
     }
   }
 
+  &__paso--falta strong {
+    color: var(--acento-revisar);
+  }
+
+  &__candidatas {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__candidata {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.85rem;
+    text-align: left;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+
+    &:hover {
+      background-color: var(--mat-sys-surface-container-low);
+    }
+  }
+
   &__sub {
     padding-left: 0.75rem;
     font-size: 0.85rem;

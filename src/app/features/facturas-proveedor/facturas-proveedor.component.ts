@@ -28,6 +28,7 @@ import { FacturaProveedorDetalleDialogComponent } from './factura-proveedor-deta
 import { ParametrosFacturasProveedorDialogComponent } from './parametros-facturas-proveedor-dialog.component';
 import { AprobarFacturasDialogComponent } from './aprobar-facturas-dialog.component';
 import { CargaDianDialogComponent } from '../conciliacion/carga-dian-dialog.component';
+import { RemisionDetalleDialogComponent } from './remision-detalle-dialog.component';
 
 type Filtro = EstadoFacturaAutomatica | 'RemisionesSinFactura' | 'Aprobadas';
 const ESTADOS_APROBADAS: EstadoFacturaAutomatica[] = ['PorCrear', 'CreadaEnWO', 'ErrorCreacion'];
@@ -335,6 +336,17 @@ export class FacturasProveedorComponent implements OnInit {
       })
       .afterClosed()
       .subscribe((cambio) => cambio && this.cargar(true));
+  }
+
+  /** Detalle de una RPJ sin factura; si ahí se elige una factura del proveedor, se abre su detalle. */
+  abrirRemision(r: RemisionSinFactura): void {
+    this.dialog
+      .open(RemisionDetalleDialogComponent, { data: { idAsientoContable: r.idAsientoContable }, width: '1100px', maxWidth: '96vw', autoFocus: 'dialog' })
+      .afterClosed()
+      .subscribe((facturaId?: number) => {
+        const f = facturaId ? this.bandeja()?.facturas.find((x) => x.facturaId === facturaId) : undefined;
+        if (f) this.abrir(f);
+      });
   }
 
   // ---- Selección y aprobación en bloque (solo "Listas") ----

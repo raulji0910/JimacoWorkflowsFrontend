@@ -163,6 +163,7 @@
         <p class="fp__explicacion">
           <mat-icon>info</mat-icon>
           Mercancía recibida en World Office (RPJ) que todavía no tiene factura de compra y para la que no llegó un XML que cuadre.
+          Haz clic en una para ver la OC, la remisión y las facturas del proveedor que llegaron sin cuadrar.
         </p>
         <table
           mat-table
@@ -210,7 +211,7 @@
             <td mat-cell *matCellDef="let r" data-label="Valor con IVA" class="fp__num">{{ r.subtotal + r.iva | currency: 'COP' : 'symbol' : '1.0-0' }}</td>
           </ng-container>
           <tr mat-header-row *matHeaderRowDef="columnasRemisiones; sticky: true"></tr>
-          <tr mat-row *matRowDef="let r; columns: columnasRemisiones"></tr>
+          <tr mat-row *matRowDef="let r; columns: columnasRemisiones" class="fp__fila" (click)="abrirRemision(r)"></tr>
         </table>
       } @else {
         <table

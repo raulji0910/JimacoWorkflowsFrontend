@@ -1,0 +1,139 @@
+@if (detalle(); as d) {
+  <h2 mat-dialog-title class="det__titulo">
+    <span>Remisión RPJ {{ d.remision.numero }}</span>
+    <span class="det__estado det__estado--faltaremision">Sin factura · {{ d.remision.dias }} días</span>
+  </h2>
+  <mat-dialog-content class="det">
+    <p class="det__proveedor">
+      <strong>{{ d.remision.nombreProveedor }}</strong> · NIT {{ d.remision.nitProveedor }} · {{ d.remision.fecha | date: 'dd/MM/yyyy' }}
+      @if (d.remision.elaboro) {
+        · recibió {{ d.remision.elaboro }}
+      }
+    </p>
+    <p class="det__detalle">
+      La mercancía entró a World Office con esta RPJ, pero todavía no hay factura de compra y no llegó un XML del proveedor que cuadre.
+    </p>
+
+    <!-- OC → remisión → factura (faltante) -->
+    <section class="det__cruce" aria-label="Cruce de los tres documentos">
+      <div class="det__paso" [class.det__paso--mal]="!d.cuadraOrdenCompra">
+        <span class="det__paso-titulo"><mat-icon>shopping_cart</mat-icon> OC</span>
+        <strong>{{ d.valorSegunOrdenCompra | currency: 'COP' : 'symbol' : '1.0-0' }}</strong>
+        <span class="det__secundario">lo recibido, a precio de la OC</span>
+      </div>
+      <div class="det__flecha" [class.det__flecha--mal]="!d.cuadraOrdenCompra">
+        <mat-icon>{{ d.cuadraOrdenCompra ? 'check_circle' : 'error' }}</mat-icon>
+        <span>{{ d.cuadraOrdenCompra ? 'Cuadra' : 'Revisar' }}</span>
+      </div>
+      <div class="det__paso">
+        <span class="det__paso-titulo"><mat-icon>local_shipping</mat-icon> Remisión</span>
+        <strong>{{ d.remision.subtotal | currency: 'COP' : 'symbol' : '1.0-0' }}</strong>
+        <span class="det__secundario">RPJ {{ d.remision.numero }} · + IVA {{ d.remision.iva | currency: 'COP' : 'symbol' : '1.0-0' }}</span>
+      </div>
+      <div class="det__flecha det__flecha--mal">
+        <mat-icon>hourglass_empty</mat-icon>
+        <span>Esperando</span>
+      </div>
+      <div class="det__paso det__paso--mal det__paso--falta">
+        <span class="det__paso-titulo"><mat-icon>description</mat-icon> Factura</span>
+        <strong>No ha llegado</strong>
+        <span class="det__secundario">ni al correo ni por carga DIAN</span>
+      </div>
+    </section>
+
+    <section class="det__documentos">
+      @if (d.ordenesCompra.length) {
+        <div class="det__doc">
+          <h3><mat-icon>shopping_cart</mat-icon> Orden(es) de compra</h3>
+          <dl>
+            @for (oc of d.ordenesCompra; track oc.numero) {
+              <dt>OC {{ oc.numero }}{{ oc.fecha ? ' · ' + (oc.fecha | date: 'dd/MM') : '' }}</dt>
+              <dd>{{ oc.subtotal === null ? 'no sincronizada' : (oc.subtotal | currency: 'COP' : 'symbol' : '1.0-0') }}</dd>
+              <dt class="det__sub">Recibido en esta RPJ</dt>
+              <dd>{{ oc.recibidoEnEstaFactura | currency: 'COP' : 'symbol' : '1.0-0' }}</dd>
+              @if (oc.emisor) {
+                <dt class="det__sub">Elaboró</dt><dd>{{ oc.emisor }}</dd>
+              }
+            }
+          </dl>
+        </div>
+      }
+
+      <div class="det__doc">
+        <h3><mat-icon>local_shipping</mat-icon> Remisión (RPJ)</h3>
+        <dl>
+          <dt>RPJ</dt><dd>{{ d.remision.numero }}</dd>
+          <dt>Fecha</dt><dd>{{ d.remision.fecha | date: 'dd/MM/yyyy' }}</dd>
+          <dt>Subtotal</dt><dd>{{ d.remision.subtotal | currency: 'COP' : 'symbol' : '1.0-2' }}</dd>
+          <dt>IVA</dt><dd>{{ d.remision.iva | currency: 'COP' : 'symbol' : '1.0-0' }}</dd>
+          <dt>Total</dt><dd><strong>{{ d.remision.subtotal + d.remision.iva | currency: 'COP' : 'symbol' : '1.0-0' }}</strong></dd>
+        </dl>
+      </div>
+
+      <div class="det__doc">
+        <h3><mat-icon>description</mat-icon> Factura del proveedor</h3>
+        @if (d.facturasDelProveedor.length) {
+          <p class="det__secundario">Llegaron facturas de este proveedor que no cuadraron con ninguna remisión. Revisá si alguna es esta:</p>
+          <ul class="det__candidatas">
+            @for (f of d.facturasDelProveedor; track f.facturaId) {
+              <li>
+                <button type="button" class="det__candidata" (click)="abrirFactura(f.facturaId)">
+                  <span>{{ f.numero }} · {{ f.fechaEmision | date: 'dd/MM' }}</span>
+                  <span class="det__secundario">{{ etiquetas[f.estado] ?? f.estado }}</span>
+                  <strong>{{ f.subtotal | currency: 'COP' : 'symbol' : '1.0-0' }}</strong>
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="det__secundario">No ha llegado ninguna factura de este proveedor sin cruzar. Pedila al proveedor o búscala en la DIAN y cargala con "Cargar ZIP DIAN".</p>
+        }
+      </div>
+    </section>
+
+    <section class="det__seccion">
+      <h3>Renglones de la remisión contra la OC</h3>
+      <div class="det__tabla-scroll">
+        <table class="det__tabla">
+          <thead>
+            <tr>
+              <th>OC</th><th>Producto</th><th class="det__num">Cant. OC</th><th class="det__num">Cant.</th>
+              <th class="det__num">Precio OC</th><th class="det__num">Precio RPJ</th><th class="det__num">Base</th><th class="det__num">IVA</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of d.detalle.renglones; track $index) {
+              <tr>
+                <td class="det__mono" [class.det__malo]="!r.numeroOrdenCompra">{{ r.numeroOrdenCompra ?? 'Sin OC' }}</td>
+                <td>
+                  {{ r.descripcion }}
+                  @if (r.codigo) {
+                    <span class="det__secundario">· {{ r.codigo }}</span>
+                  }
+                </td>
+                <td class="det__num">{{ r.cantidadOrdenCompra === null ? '—' : (r.cantidadOrdenCompra | number: '1.0-2') }}</td>
+                <td class="det__num" [class.det__malo]="r.cantidadOrdenCompra !== null && r.cantidad > r.cantidadOrdenCompra">{{ r.cantidad | number: '1.0-2' }}</td>
+                <td class="det__num">{{ r.valorUnitarioOrdenCompra === null ? '—' : (r.valorUnitarioOrdenCompra | currency: 'COP' : 'symbol' : '1.0-0') }}</td>
+                <td class="det__num" [class.det__malo]="precioDistinto(r)">{{ r.valorUnitario | currency: 'COP' : 'symbol' : '1.0-0' }}</td>
+                <td class="det__num">{{ r.base | currency: 'COP' : 'symbol' : '1.0-0' }}</td>
+                <td class="det__num">{{ r.porcentajeIva | number: '1.0-2' }} %</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </mat-dialog-content>
+} @else {
+  <h2 mat-dialog-title>Remisión de proveedor</h2>
+  <mat-dialog-content>
+    @if (error(); as e) {
+      <p class="det__malo">{{ e }}</p>
+    } @else {
+      <mat-progress-bar mode="indeterminate" />
+    }
+  </mat-dialog-content>
+}
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cerrar</button>
+</mat-dialog-actions>
