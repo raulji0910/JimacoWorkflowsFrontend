@@ -221,3 +221,56 @@ export interface CrearFacturasCompraResultado {
   aprobadas: number;
   rechazadas: string[];
 }
+
+// ---- FCJ de gasto (2026-12-09): facturas "Manuales" (sin remisión) que se graban como FC con producto de servicio ----
+
+/** Una cuenta del selector (la lista del pago extraordinario) y si tiene producto de servicio en WO. */
+export interface CuentaGastoOpcion {
+  id: number;
+  nombre: string;
+  grupo: string | null;
+  codigoCuenta: string;
+  codigoProducto: string | null;
+  disponible: boolean;
+}
+
+/** 1 = contado (caja), 2 = crédito (cuenta por pagar). */
+export type FormaPagoGasto = 1 | 2;
+
+export interface RenglonGastoSeleccion {
+  porcentajeIva: number;
+  tipoGiroId: number | null;
+}
+
+export interface FacturaGastoSeleccion {
+  facturaId: number;
+  formaPago: FormaPagoGasto;
+  renglones: RenglonGastoSeleccion[];
+  revisada?: boolean;
+}
+
+/** Un renglón de la FCJ: las líneas del XML de una misma tasa de IVA. */
+export interface GrupoIvaGasto {
+  porcentajeIva: number;
+  base: number;
+  iva: number;
+  descripciones: string[];
+  tipoGiroId: number | null;
+  sugerida: boolean;
+}
+
+export interface FacturaGastoPrevisualizacion {
+  facturaId: number;
+  numero: string;
+  fechaEmision: string;
+  nitProveedor: string;
+  nombreProveedor: string;
+  subtotal: number;
+  iva: number;
+  total: number;
+  formaPago: FormaPagoGasto;
+  grupos: GrupoIvaGasto[];
+  propuesta: (FcjPropuesta & { reteIva?: number }) | null;
+  error: string | null;
+  tipoProveedor: string | null;
+}

@@ -28,6 +28,7 @@ import {
 import { FacturaProveedorDetalleDialogComponent } from './factura-proveedor-detalle-dialog.component';
 import { ParametrosFacturasProveedorDialogComponent } from './parametros-facturas-proveedor-dialog.component';
 import { AprobarFacturasDialogComponent } from './aprobar-facturas-dialog.component';
+import { CrearGastosDialogComponent } from './crear-gastos-dialog.component';
 import { CargaDianDialogComponent } from '../conciliacion/carga-dian-dialog.component';
 import { RemisionDetalleDialogComponent } from './remision-detalle-dialog.component';
 
@@ -131,8 +132,11 @@ export class FacturasProveedorComponent implements OnInit {
 
   readonly crearActivo = computed(() => this.bandeja()?.configuracion.crearEnWorldOffice ?? false);
   readonly prefijo = computed(() => this.bandeja()?.configuracion.prefijoFacturaCompra ?? '');
-  // La casilla de selección solo en "Listas", para quien aprueba y con la creación encendida.
-  readonly seleccionable = computed(() => this.filtro() === 'Lista' && this.puedeAprobar && this.crearActivo());
+  // La casilla de selección en "Listas" (FCJ desde remisión) y en "Manuales" (FCJ de gasto), para quien aprueba y con la
+  // creación encendida.
+  readonly seleccionable = computed(() => (this.filtro() === 'Lista' || this.filtro() === 'Manual') && this.puedeAprobar && this.crearActivo());
+  // Máximo de facturas de gasto por diálogo (la API calcula hasta 100 a la vez).
+  readonly maximoGastos = 100;
   readonly columnasVisibles = computed(() => (this.seleccionable() ? ['seleccion', ...this.columnasFacturas] : this.columnasFacturas));
 
   constructor() {
@@ -319,6 +323,7 @@ export class FacturasProveedorComponent implements OnInit {
   seleccionar(filtro: Filtro): void {
     this.filtro.set(filtro);
     this.pageIndex.set(0);
+    this.seleccion.set(new Set()); // la selección es de una sola bandeja (Listas o Manuales)
   }
 
   cambiarComparacion(valor: FiltroComparacion): void {
@@ -395,6 +400,23 @@ export class FacturasProveedorComponent implements OnInit {
         const texto = r.rechazadas.length
           ? `${r.aprobadas} aprobada(s). No se aprobaron: ${r.rechazadas.join(' · ')}`
           : `${r.aprobadas} factura(s) aprobada(s). El Sincronizador las graba en WO en el próximo minuto.`;
+        this.snackBar.open(texto, 'Cerrar', { duration: r.rechazadas.length ? 12000 : 6000 });
+        this.cargar(true);
+      });
+  }
+
+  /** FCJ de gasto: las "Manuales" elegidas, con cuenta por renglón de IVA y forma de pago. */
+  crearGastos(): void {
+    const facturas = this.facturasFiltradas().filter((f) => this.seleccion().has(f.facturaId));
+    if (!facturas.length || facturas.length > this.maximoGastos) return;
+    this.dialog
+      .open(CrearGastosDialogComponent, { data: { facturas, prefijo: this.prefijo() }, width: '1000px', maxWidth: '96vw', autoFocus: 'dialog' })
+      .afterClosed()
+      .subscribe((r) => {
+        if (!r) return;
+        const texto = r.rechazadas.length
+          ? `${r.aprobadas} aprobada(s). No se aprobaron: ${r.rechazadas.join(' · ')}`
+          : `${r.aprobadas} factura(s) de gasto aprobada(s). El Sincronizador las graba en WO en el próximo minuto.`;
         this.snackBar.open(texto, 'Cerrar', { duration: r.rechazadas.length ? 12000 : 6000 });
         this.cargar(true);
       });

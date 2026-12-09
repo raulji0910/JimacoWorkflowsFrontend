@@ -8,6 +8,9 @@ import {
   BandejaFacturasProveedor,
   CrearFacturasCompraResultado,
   ConfiguracionFacturasProveedor,
+  CuentaGastoOpcion,
+  FacturaGastoPrevisualizacion,
+  FacturaGastoSeleccion,
   DetalleFacturaAutomatica,
   DetalleRemisionSinFactura
 } from '../models/facturas-proveedor.model';
@@ -39,6 +42,19 @@ export class FacturasProveedorService {
   /** Una aprobación que WO no aceptó vuelve a la bandeja. */
   descartar(creacionId: number): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/creaciones/${creacionId}/descartar`, {});
+  }
+
+  // ---- FCJ de gasto (facturas "Manuales", sin remisión) ----
+  cuentasGasto(): Observable<CuentaGastoOpcion[]> {
+    return this.http.get<CuentaGastoOpcion[]>(`${this.baseUrl}/gastos/cuentas`);
+  }
+
+  previsualizarGastos(facturas: FacturaGastoSeleccion[]): Observable<FacturaGastoPrevisualizacion[]> {
+    return this.http.post<FacturaGastoPrevisualizacion[]>(`${this.baseUrl}/gastos/previsualizar`, { facturas });
+  }
+
+  aprobarGastos(facturas: FacturaGastoSeleccion[]): Observable<CrearFacturasCompraResultado> {
+    return this.http.post<CrearFacturasCompraResultado>(`${this.baseUrl}/gastos/aprobar`, { facturas });
   }
 
   actualizarConfiguracion(dto: ActualizarConfiguracionFacturasProveedor): Observable<ConfiguracionFacturasProveedor> {

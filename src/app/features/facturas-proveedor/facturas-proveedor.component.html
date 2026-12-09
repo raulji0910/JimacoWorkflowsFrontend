@@ -134,7 +134,7 @@
         </div>
       }
 
-      @if (filtro() === 'Lista' && puedeAprobar && totalFilas() > 0) {
+      @if ((filtro() === 'Lista' || filtro() === 'Manual') && puedeAprobar && totalFilas() > 0) {
         <div class="fp__barra-aprobar">
           @if (crearActivo()) {
             <mat-checkbox [checked]="todasPagina()" (change)="alternarPagina()">Todas las de esta página</mat-checkbox>
@@ -144,10 +144,20 @@
             } @else {
               <button mat-button type="button" class="fp__boton-texto" (click)="limpiarSeleccion()">Quitar selección</button>
             }
-            <button mat-flat-button (click)="aprobarSeleccion()" [disabled]="seleccion().size === 0">
-              <mat-icon>cloud_upload</mat-icon>
-              Aprobar y crear en WO ({{ seleccion().size }})
-            </button>
+            @if (filtro() === 'Manual') {
+              @if (seleccion().size > maximoGastos) {
+                <span class="fp__secundario">Máximo {{ maximoGastos }} a la vez.</span>
+              }
+              <button mat-flat-button (click)="crearGastos()" [disabled]="seleccion().size === 0 || seleccion().size > maximoGastos">
+                <mat-icon>receipt_long</mat-icon>
+                Crear FCJ de gasto ({{ seleccion().size }})
+              </button>
+            } @else {
+              <button mat-flat-button (click)="aprobarSeleccion()" [disabled]="seleccion().size === 0">
+                <mat-icon>cloud_upload</mat-icon>
+                Aprobar y crear en WO ({{ seleccion().size }})
+              </button>
+            }
           } @else {
             <span class="fp__secundario"><mat-icon>cloud_off</mat-icon> La creación en World Office está apagada (Parámetros).</span>
           }
