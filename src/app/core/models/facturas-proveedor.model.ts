@@ -247,6 +247,18 @@ export interface FacturaGastoSeleccion {
   formaPago: FormaPagoGasto;
   renglones: RenglonGastoSeleccion[];
   revisada?: boolean;
+  /** El IVA que el contador le cambió a líneas del XML (índice = posición de la línea). */
+  cambiosIva?: { indice: number; porcentajeIva: number }[];
+}
+
+/** Una línea del XML: el IVA que trae y el que se usa en la FCJ. */
+export interface LineaGasto {
+  indice: number;
+  descripcion: string;
+  cantidad: number;
+  subtotal: number;
+  porcentajeIvaXml: number | null;
+  porcentajeIva: number;
 }
 
 /** Un renglón de la FCJ: las líneas del XML de una misma tasa de IVA. */
@@ -273,4 +285,5 @@ export interface FacturaGastoPrevisualizacion {
   propuesta: (FcjPropuesta & { reteIva?: number }) | null;
   error: string | null;
   tipoProveedor: string | null;
+  lineas: LineaGasto[] | null;
 }

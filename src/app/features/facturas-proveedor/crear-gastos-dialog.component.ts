@@ -18,7 +18,8 @@ import {
   FacturaAutomatica,
   FacturaGastoPrevisualizacion,
   FacturaGastoSeleccion,
-  FormaPagoGasto
+  FormaPagoGasto,
+  LineaGasto
 } from '../../core/models/facturas-proveedor.model';
 
 function normalizar(texto: string): string {
@@ -99,11 +100,12 @@ interface Estado {
   formaPago: FormaPagoGasto;
   cuentas: Record<string, number | null>; // por tasa de IVA
   revisada: boolean;
+  ivas: Record<number, number>; // IVA cambiado por línea del XML (índice → %)
 }
 
 // FCJ de gasto (2026-12-09): las facturas "Manuales" (proveedor sin remisiones: servicios, peajes, arriendos…) se
 // graban en WO como FC con un producto de servicio por cada tasa de IVA. El contador escoge la cuenta de cada renglón
-// y si es crédito o contado; la API calcula IVA (igual al XML), retenciones y la cuenta por pagar desde WO.
+// y si es crédito o contado; la API calcula IVA (el del XML, o el que el contador le cambie a cada línea), retenciones y la cuenta por pagar desde WO.
 @Component({
   selector: 'app-crear-gastos-dialog',
   standalone: true,
@@ -162,6 +164,49 @@ interface Estado {
 
           @if (f.error) {
             <p class="cg__error"><mat-icon>block</mat-icon> {{ f.error }}</p>
+          }
+
+          @if (f.lineas?.length) {
+            <details class="cg__lineas" [open]="f.lineas!.length <= 12 || cambiadas(f) > 0">
+              <summary>
+                Líneas del XML ({{ f.lineas!.length }}) · IVA por línea
+                @if (cambiadas(f) > 0) { <span class="cg__marca">{{ cambiadas(f) }} con IVA cambiado</span> }
+              </summary>
+              <div class="cg__lineas-todas">
+                <label>Poner a todas las líneas
+                  <select class="cg__iva" [ngModel]="null" (ngModelChange)="ivaTodasLineas(f, $event)">
+                    <option [ngValue]="null">—</option>
+                    @for (t of tasas; track t) { <option [ngValue]="t">IVA {{ t }} %</option> }
+                  </select>
+                </label>
+                @if (cambiadas(f) > 0) {
+                  <button mat-button type="button" (click)="restaurarIva(f.facturaId)"><mat-icon>undo</mat-icon> Dejar el IVA del XML</button>
+                }
+              </div>
+              <div class="cg__tabla">
+                <table>
+                  <thead><tr><th>Descripción</th><th class="num">Cant.</th><th class="num">Subtotal</th><th>IVA</th></tr></thead>
+                  <tbody>
+                    @for (l of f.lineas; track l.indice) {
+                      <tr [class.cg__cambiada]="l.porcentajeIva !== (l.porcentajeIvaXml ?? 0)">
+                        <td>{{ l.descripcion }}</td>
+                        <td class="num">{{ l.cantidad }}</td>
+                        <td class="num">{{ l.subtotal | currency: 'COP' : 'symbol' : '1.0-0' }}</td>
+                        <td>
+                          <select class="cg__iva" [ngModel]="l.porcentajeIva" (ngModelChange)="cambiarIvaLinea(f, l.indice, $event)"
+                            [disabled]="cargando()">
+                            @for (t of tasasDe(l); track t) { <option [ngValue]="t">{{ t }} %</option> }
+                          </select>
+                          @if (l.porcentajeIva !== (l.porcentajeIvaXml ?? 0)) {
+                            <small class="cg__sub"> XML: {{ l.porcentajeIvaXml ?? 0 }} %</small>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </details>
           }
 
           @if (f.grupos.length) {
@@ -276,7 +321,15 @@ interface Estado {
     .cg__cifras dd { margin: 0; }
     .cg__neto dd { font-weight: 600; }
     .cg__criterio { margin: 0; font-size: 0.82rem; color: var(--mat-sys-on-surface-variant); }
-    .cg__asiento summary { cursor: pointer; font-size: 0.88rem; }
+    .cg__asiento summary, .cg__lineas summary { cursor: pointer; font-size: 0.88rem; }
+    .cg__lineas .cg__tabla { max-height: 16rem; overflow-y: auto; }
+    .cg__lineas-todas { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; font-size: 0.85rem; margin-top: 0.4rem; }
+    .cg__lineas-todas label { display: flex; align-items: center; gap: 0.4rem; }
+    .cg__iva { font: inherit; padding: 0.15rem 0.3rem; border-radius: 6px; border: 1px solid var(--mat-sys-outline-variant);
+      background: var(--mat-sys-surface); color: var(--mat-sys-on-surface); }
+    .cg__cambiada td { background: color-mix(in srgb, #ef6c00 8%, transparent); }
+    .cg__marca { margin-left: 0.4rem; padding: 0 0.45rem; border-radius: 999px; font-size: 0.78rem;
+      background: color-mix(in srgb, #ef6c00 18%, transparent); }
     .cg__tabla { overflow-x: auto; }
     .cg__tabla table { border-collapse: collapse; width: 100%; font-size: 0.85rem; margin-top: 0.4rem; }
     .cg__tabla th, .cg__tabla td { padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--mat-sys-outline-variant); text-align: left; }
@@ -309,7 +362,7 @@ export class CrearGastosDialogComponent implements OnInit {
 
   ngOnInit(): void {
     const iniciales: Record<number, Estado> = {};
-    for (const f of this.data.facturas) iniciales[f.facturaId] = { formaPago: f.contado ? 1 : 2, cuentas: {}, revisada: false };
+    for (const f of this.data.facturas) iniciales[f.facturaId] = { formaPago: f.contado ? 1 : 2, cuentas: {}, revisada: false, ivas: {} };
     this.estados.set(iniciales);
     this.servicio.cuentasGasto().subscribe({
       next: (c) => this.cuentas.set(c),
@@ -323,7 +376,43 @@ export class CrearGastosDialogComponent implements OnInit {
   }
 
   estado(facturaId: number): Estado {
-    return this.estados()[facturaId] ?? { formaPago: 2, cuentas: {}, revisada: false };
+    return this.estados()[facturaId] ?? { formaPago: 2, cuentas: {}, revisada: false, ivas: {} };
+  }
+
+  readonly tasas = [0, 5, 19];
+
+  /** Las tasas del selector de una línea: 0, 5, 19 y la del XML si es otra. */
+  tasasDe(l: LineaGasto): number[] {
+    const xml = l.porcentajeIvaXml ?? 0;
+    return this.tasas.includes(xml) ? this.tasas : [...this.tasas, xml].sort((a, b) => a - b);
+  }
+
+  cambiadas(f: FacturaGastoPrevisualizacion): number {
+    return (f.lineas ?? []).filter((l) => l.porcentajeIva !== (l.porcentajeIvaXml ?? 0)).length;
+  }
+
+  cambiarIvaLinea(f: FacturaGastoPrevisualizacion, indice: number, porcentaje: number): void {
+    const linea = f.lineas?.find((l) => l.indice === indice);
+    this.actualizar(f.facturaId, (e) => {
+      const ivas = { ...e.ivas };
+      if (porcentaje === (linea?.porcentajeIvaXml ?? 0)) delete ivas[indice];
+      else ivas[indice] = porcentaje;
+      return { ...e, ivas, revisada: false };
+    });
+    this.previsualizar();
+  }
+
+  ivaTodasLineas(f: FacturaGastoPrevisualizacion, porcentaje: number | null): void {
+    if (porcentaje === null) return;
+    const ivas: Record<number, number> = {};
+    for (const l of f.lineas ?? []) if (porcentaje !== (l.porcentajeIvaXml ?? 0)) ivas[l.indice] = porcentaje;
+    this.actualizar(f.facturaId, (e) => ({ ...e, ivas, revisada: false }));
+    this.previsualizar();
+  }
+
+  restaurarIva(facturaId: number): void {
+    this.actualizar(facturaId, (e) => ({ ...e, ivas: {}, revisada: false }));
+    this.previsualizar();
   }
 
   lista(f: FacturaGastoPrevisualizacion): boolean {
@@ -357,7 +446,7 @@ export class CrearGastosDialogComponent implements OnInit {
       const e = this.estado(f.facturaId);
       const cuentas = { ...e.cuentas };
       if (cuenta !== null) for (const g of f.grupos) cuentas[this.clave(g.porcentajeIva)] = cuenta;
-      nuevos[f.facturaId] = { formaPago, cuentas, revisada: false };
+      nuevos[f.facturaId] = { ...e, formaPago, cuentas, revisada: false };
     }
     this.estados.update((todos) => ({ ...todos, ...nuevos }));
     this.previsualizar();
@@ -370,6 +459,7 @@ export class CrearGastosDialogComponent implements OnInit {
         facturaId: f.facturaId,
         formaPago: e.formaPago,
         renglones: Object.entries(e.cuentas).map(([pct, id]) => ({ porcentajeIva: Number(pct), tipoGiroId: id })),
+        cambiosIva: Object.entries(e.ivas).map(([indice, pct]) => ({ indice: Number(indice), porcentajeIva: pct })),
         ...(conRevision ? { revisada: e.revisada } : {})
       };
     });
@@ -386,7 +476,7 @@ export class CrearGastosDialogComponent implements OnInit {
         this.estados.update((todos) => {
           const copia = { ...todos };
           for (const v of vistas) {
-            const e = copia[v.facturaId] ?? { formaPago: v.formaPago, cuentas: {}, revisada: false };
+            const e = copia[v.facturaId] ?? { formaPago: v.formaPago, cuentas: {}, revisada: false, ivas: {} };
             const cuentas = { ...e.cuentas };
             for (const g of v.grupos) if (cuentas[this.clave(g.porcentajeIva)] == null && g.tipoGiroId != null) cuentas[this.clave(g.porcentajeIva)] = g.tipoGiroId;
             copia[v.facturaId] = { ...e, cuentas };
