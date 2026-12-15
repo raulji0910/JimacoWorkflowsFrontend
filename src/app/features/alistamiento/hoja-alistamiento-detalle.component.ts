@@ -61,7 +61,17 @@ export class HojaAlistamientoDetalleComponent implements OnInit, ConCambiosSinGu
   readonly hoja = signal<HojaAlistamientoDetalle | null>(null);
   readonly cargando = signal(false);
   readonly guardandoRenglonId = signal<number | null>(null);
-  readonly columnas = ['codigo', 'descripcion', 'cantidad', 'cantidadDisponible', 'remisionado'];
+  // Con llegadas por RPJ (2026-12-15) se agregan "Llegó por RPJ" y "De inventario" (lo único que se
+  // digita); "Disponible" pasa a ser la suma, solo lectura.
+  get columnas(): string[] {
+    return this.usaRpj
+      ? ['codigo', 'descripcion', 'cantidad', 'recibido', 'inventario', 'totalDisponible', 'remisionado']
+      : ['codigo', 'descripcion', 'cantidad', 'cantidadDisponible', 'remisionado'];
+  }
+
+  get usaRpj(): boolean {
+    return this.hoja()?.usaLlegadasRpj === true;
+  }
   readonly puedeGestionar = this.authService.puedeGestionarAlistamientoDe(this.empresa);
   // Filtro predeterminado (2026-10-15, pedido explícito del usuario): al entrar, Transporte ve
   // solo lo que le falta reunir, no toda la lista completa de nuevo.
@@ -75,8 +85,25 @@ export class HojaAlistamientoDetalleComponent implements OnInit, ConCambiosSinGu
   // tipeando.
   readonly guardadoPorId = signal<Record<number, number>>({});
 
+  // Lo que el input tiene guardado (manual): inventario en hojas con RPJ, disponible en las demás.
   cantidadGuardada(r: RenglonHojaAlistamiento): number {
-    return this.guardadoPorId()[r.id] ?? r.cantidadDisponible;
+    return this.guardadoPorId()[r.id] ?? this.valorManualDelServidor(r);
+  }
+
+  private valorManualDelServidor(r: RenglonHojaAlistamiento): number {
+    return this.hoja()?.usaLlegadasRpj ? (r.cantidadInventario ?? 0) : r.cantidadDisponible;
+  }
+
+  /** Máximo que se puede marcar a mano: con RPJ, lo pedido menos lo que ya llegó. */
+  maximoManual(r: RenglonHojaAlistamiento): number {
+    // Con RPJ solo se marca a mano lo que las OC ligadas NO compraron (lo comprado llega por RPJ aunque
+    // todavía no haya llegado) — ajuste del usuario 2026-12-15.
+    return this.usaRpj ? Math.max(0, r.debeSalirDeInventario ?? 0) : r.cantidad;
+  }
+
+  /** Lo que todavía falta sacar de inventario (lo no comprado en OC, menos lo ya marcado). */
+  pendienteDeInventario(r: RenglonHojaAlistamiento): number {
+    return Math.max(0, (r.debeSalirDeInventario ?? 0) - (r.cantidadInventario ?? 0));
   }
 
   // Bug real reportado por Logística (2026-11-09, Hoja 16100 — "marco la cantidad y vuelve a 0"):
@@ -86,7 +113,7 @@ export class HojaAlistamientoDetalleComponent implements OnInit, ConCambiosSinGu
   // la línea con un número sin guardar se marca, guardar una línea conserva lo tecleado en las
   // demás, y salir con cambios pendientes pide confirmación.
   sinGuardar(r: RenglonHojaAlistamiento): boolean {
-    return Number(r.cantidadDisponible ?? 0) !== this.cantidadGuardada(r);
+    return Number(r.valorManual ?? 0) !== this.cantidadGuardada(r);
   }
 
   // Incluye el guardado en curso: si el navegador se cierra o recarga en ese momento, la petición
@@ -101,8 +128,10 @@ export class HojaAlistamientoDetalleComponent implements OnInit, ConCambiosSinGu
     if (this.hayCambiosSinGuardar()) evento.preventDefault();
   }
 
+  // El estado sale de lo que el backend confirmó (r.cantidadDisponible solo cambia al recargar; el
+  // input edita r.valorManual), así que escribir sin guardar no pinta la fila.
   estaIncompleto(r: RenglonHojaAlistamiento): boolean {
-    return this.cantidadGuardada(r) < r.cantidad;
+    return r.cantidadDisponible < r.cantidad;
   }
 
   // Tercer estado (2026-10-21, pedido explícito del usuario): antes "incompleto" era un solo color
@@ -111,7 +140,7 @@ export class HojaAlistamientoDetalleComponent implements OnInit, ConCambiosSinGu
   // guardada pero no toda la cantidad pedida). El filtro de "solo incompletos" no cambia — sigue
   // ocultando únicamente los completos (ver renglonesFiltrados), rojo y amarillo siguen visibles ahí.
   estadoRenglon(r: RenglonHojaAlistamiento): 'sinIniciar' | 'parcial' | 'completo' {
-    const guardada = this.cantidadGuardada(r);
+    const guardada = r.cantidadDisponible;
     if (guardada <= 0) return 'sinIniciar';
     if (guardada < r.cantidad) return 'parcial';
     return 'completo';
@@ -160,12 +189,13 @@ export class HojaAlistamientoDetalleComponent implements OnInit, ConCambiosSinGu
         // Lo tecleado y todavía no guardado en OTRAS líneas sobrevive a la recarga (ver sinGuardar).
         const pendientes = new Map<number, number>();
         for (const r of this.hoja()?.renglones ?? []) {
-          if (this.sinGuardar(r)) pendientes.set(r.id, r.cantidadDisponible);
+          if (this.sinGuardar(r)) pendientes.set(r.id, r.valorManual ?? 0);
         }
         const mapa: Record<number, number> = {};
         for (const r of hoja.renglones) {
-          mapa[r.id] = r.cantidadDisponible;
-          if (pendientes.has(r.id)) r.cantidadDisponible = pendientes.get(r.id)!;
+          const manual = hoja.usaLlegadasRpj ? (r.cantidadInventario ?? 0) : r.cantidadDisponible;
+          mapa[r.id] = manual;
+          r.valorManual = pendientes.has(r.id) ? pendientes.get(r.id)! : manual;
         }
         this.guardadoPorId.set(mapa);
         this.hoja.set(hoja);
@@ -182,25 +212,28 @@ export class HojaAlistamientoDetalleComponent implements OnInit, ConCambiosSinGu
   // El input ya trae [max], pero eso no bloquea escribir un número mayor a mano en todos los
   // navegadores — se recorta acá también, y el backend lo vuelve a validar por las dudas.
   corregirCantidad(renglon: RenglonHojaAlistamiento): void {
-    if (renglon.cantidadDisponible < 0) renglon.cantidadDisponible = 0;
-    if (renglon.cantidadDisponible > renglon.cantidad) renglon.cantidadDisponible = renglon.cantidad;
+    const maximo = this.maximoManual(renglon);
+    if ((renglon.valorManual ?? 0) < 0) renglon.valorManual = 0;
+    if ((renglon.valorManual ?? 0) > maximo) renglon.valorManual = maximo;
   }
 
   guardarRenglon(renglon: RenglonHojaAlistamiento): void {
     const h = this.hoja();
     if (!h || this.guardandoRenglonId() === renglon.id) return;
 
-    if (renglon.cantidadDisponible == null) renglon.cantidadDisponible = 0;
+    if (renglon.valorManual == null) renglon.valorManual = 0;
     this.corregirCantidad(renglon);
+    const valor = renglon.valorManual ?? 0;
     this.guardandoRenglonId.set(renglon.id);
-    const dto = { renglones: [{ renglonId: renglon.id, cantidadDisponible: renglon.cantidadDisponible }] };
+    // Con RPJ el backend interpreta este valor como lo de inventario (ver ActualizarCantidadRenglonDto).
+    const dto = { renglones: [{ renglonId: renglon.id, cantidadDisponible: valor }] };
     this.hojaService.actualizarCantidades(h.id, dto).subscribe({
       next: () => {
         this.guardandoRenglonId.set(null);
         this.snackBar.open(`${renglon.descripcion} guardado`, 'Cerrar', { duration: 2000 });
         // Ya quedó guardado: se marca como tal antes de recargar, para que la recarga no lo trate
         // como "pendiente" y pise el valor confirmado por el servidor.
-        this.guardadoPorId.update((m) => ({ ...m, [renglon.id]: renglon.cantidadDisponible }));
+        this.guardadoPorId.update((m) => ({ ...m, [renglon.id]: valor }));
         this.cargar();
       },
       error: (error) => {

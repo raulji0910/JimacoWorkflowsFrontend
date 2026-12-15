@@ -62,6 +62,28 @@
           <div><dt>Aprobada</dt><dd>{{ h.fechaAprobacionComercial | date: 'd MMM y, HH:mm' }}</dd></div>
         </dl>
 
+        @if (h.usaLlegadasRpj) {
+          <p class="hoja__nota-rpj">
+            <mat-icon>local_shipping</mat-icon>
+            <span>
+              Lo que llega por RPJ en World Office se suma solo@if (h.llegadasActualizadas) { (revisado {{ h.llegadasActualizadas | date: 'd MMM, HH:mm' }})}.
+              Acá solo marcá lo que sale de inventario.
+            </span>
+          </p>
+        }
+
+        @if (h.productosFueraDeCotizacion?.length) {
+          <div class="hoja__fuera">
+            <strong><mat-icon>info</mat-icon> En las OC de esta cotización llegaron productos que no están en la COT</strong>
+            <span class="hoja__fuera-ayuda">Puede ser un reemplazo, otra referencia o un número de COT equivocado en la OC. No se suman a ningún ítem: revisalo con Compras.</span>
+            <ul>
+              @for (p of h.productosFueraDeCotizacion; track $index) {
+                <li>{{ p.codigo }} — {{ p.descripcion }} · OC {{ p.numeroOrdenCompra }}: comprado {{ p.comprada | number: '1.0-2' }}, llegó {{ p.recibida | number: '1.0-2' }}</li>
+              }
+            </ul>
+          </div>
+        }
+
         <div class="hoja__tabla">
           <table mat-table [dataSource]="renglonesFiltrados" class="tabla-responsiva">
             <ng-container matColumnDef="codigo">
@@ -86,8 +108,8 @@
                         matInput
                         type="number"
                         min="0"
-                        [max]="r.cantidad"
-                        [(ngModel)]="r.cantidadDisponible"
+                        [max]="maximoManual(r)"
+                        [(ngModel)]="r.valorManual"
                         (blur)="corregirCantidad(r)"
                         (keydown.enter)="guardarRenglon(r)"
                         enterkeyhint="done"
@@ -112,6 +134,88 @@
                 } @else {
                   {{ r.cantidadDisponible }}
                 }
+              </td>
+            </ng-container>
+            <!-- Llegadas por RPJ (2026-12-15) -->
+            <ng-container matColumnDef="recibido">
+              <th mat-header-cell *matHeaderCellDef>Llegó por RPJ</th>
+              <td mat-cell *matCellDef="let r" data-label="Llegó por RPJ">
+                <span class="hoja__recibido" [class.hoja__recibido--cero]="!r.cantidadRecibida">{{ r.cantidadRecibida ?? 0 | number: '1.0-2' }}</span>
+                @for (l of r.llegadas ?? []; track $index) {
+                  <span class="hoja__llegada">OC {{ l.numeroOrdenCompra }} · RPJ {{ l.numeroRemisionProveedor }} ({{ l.cantidad | number: '1.0-2' }})</span>
+                }
+                @if ((r.faltaPorLlegar ?? 0) > 0) {
+                  <span class="hoja__aviso hoja__aviso--espera">
+                    <mat-icon>schedule</mat-icon>
+                    Faltan {{ r.faltaPorLlegar | number: '1.0-2' }} por llegar de la OC
+                  </span>
+                }
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="inventario">
+              <th mat-header-cell *matHeaderCellDef>De inventario</th>
+              <td mat-cell *matCellDef="let r" data-label="De inventario">
+                @if (maximoManual(r) <= 0) {
+                  <span class="hoja__cubierto">
+                    <mat-icon>lock</mat-icon>
+                    Cubierto por la OC: se suma cuando llegue por RPJ
+                  </span>
+                } @else if (puedeGestionar) {
+                  <div class="hoja__fila-cantidad">
+                    <mat-form-field appearance="outline" class="hoja__campo-cantidad" [class.hoja__campo-cantidad--sin-guardar]="sinGuardar(r)">
+                      <input
+                        matInput
+                        type="number"
+                        min="0"
+                        [max]="maximoManual(r)"
+                        [(ngModel)]="r.valorManual"
+                        (blur)="corregirCantidad(r)"
+                        (keydown.enter)="guardarRenglon(r)"
+                        enterkeyhint="done"
+                        [name]="'inventario' + r.id"
+                      />
+                    </mat-form-field>
+                    <button
+                      mat-icon-button
+                      color="primary"
+                      [class.hoja__guardar--pendiente]="sinGuardar(r)"
+                      [disabled]="guardandoRenglonId() === r.id"
+                      (click)="guardarRenglon(r)"
+                      matTooltip="Guardar esta línea"
+                      aria-label="Guardar esta línea"
+                    >
+                      <mat-icon>check_circle</mat-icon>
+                    </button>
+                  </div>
+                  @if (sinGuardar(r)) {
+                    <span class="hoja__sin-guardar">Sin guardar — tocá el check o Enter</span>
+                  }
+                  <span class="hoja__maximo">Máximo {{ maximoManual(r) | number: '1.0-2' }}</span>
+                } @else {
+                  {{ r.cantidadInventario ?? 0 | number: '1.0-2' }}
+                }
+                @if (r.marcadoAntesDeRpj != null) {
+                  <span class="hoja__aviso hoja__aviso--antes">
+                    <mat-icon>history</mat-icon>
+                    Marcado a mano antes de las RPJ: {{ r.marcadoAntesDeRpj | number: '1.0-2' }}. Se respeta mientras llega la RPJ.
+                  </span>
+                }
+                @if (pendienteDeInventario(r) > 0) {
+                  <span class="hoja__aviso hoja__aviso--inventario">
+                    <mat-icon>inventory_2</mat-icon>
+                    @if ((r.cantidadComprada ?? 0) <= 0) {
+                      No se compró en OC: {{ pendienteDeInventario(r) | number: '1.0-2' }} deben salir de inventario
+                    } @else {
+                      La OC no alcanza: {{ pendienteDeInventario(r) | number: '1.0-2' }} deben salir de inventario
+                    }
+                  </span>
+                }
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="totalDisponible">
+              <th mat-header-cell *matHeaderCellDef>Disponible</th>
+              <td mat-cell *matCellDef="let r" data-label="Disponible">
+                <strong>{{ r.cantidadDisponible | number: '1.0-2' }}</strong> / {{ r.cantidad | number: '1.0-2' }}
               </td>
             </ng-container>
             <ng-container matColumnDef="remisionado">
@@ -169,7 +273,11 @@
         </dl>
 
         @if (puedeGestionar) {
-          <p class="hoja__ayuda">Tocá el check (o Enter) en cada línea para guardar esa cantidad — no hace falta llenar todo antes de guardar. Lo que diga "Sin guardar" todavía no quedó registrado.</p>
+          @if (h.usaLlegadasRpj) {
+            <p class="hoja__ayuda">En "De inventario" marcá solo lo que sacaste de bodega para esta hoja, y solo se puede en lo que la OC no compró; lo que compró la OC se cuenta solo cuando llega por RPJ. Tocá el check (o Enter) en cada línea para guardar. Lo que diga "Sin guardar" todavía no quedó registrado.</p>
+          } @else {
+            <p class="hoja__ayuda">Tocá el check (o Enter) en cada línea para guardar esa cantidad — no hace falta llenar todo antes de guardar. Lo que diga "Sin guardar" todavía no quedó registrado.</p>
+          }
         }
       </mat-card-content>
     </mat-card>
