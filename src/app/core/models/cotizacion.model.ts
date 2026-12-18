@@ -28,6 +28,10 @@ export interface ClienteCatalogo {
   idTercero: number;
   identificacion: string;
   nombre: string;
+  /** Días de crédito de la ficha en WO: el vencimiento de la COT (null = aún no se conoce). */
+  plazo?: number | null;
+  /** La forma de pago que WO propone al elegir el cliente. */
+  idFormaPagoSugerida?: number | null;
 }
 
 export interface DireccionCliente {

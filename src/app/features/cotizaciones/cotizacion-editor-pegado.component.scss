@@ -1,0 +1,172 @@
+// Ajustes de la cotización (2026-12-17): pegar desde Excel, buscar dentro de la cotización y cambiar el
+// producto de una línea. Archivo aparte para no pasar el presupuesto de 8 kB por archivo.
+
+.cot__agregar {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+
+  .cot__buscar-producto {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+  }
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.cot__boton-pegar {
+  white-space: nowrap;
+}
+
+.cot__pegado {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  border: 1px dashed var(--mat-sys-primary);
+  border-radius: 8px;
+  background: var(--mat-sys-surface-container-low);
+}
+
+.cot__pegado-titulo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+
+  h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 500;
+  }
+}
+
+.cot__pegado-texto {
+  font: 0.9rem/1.4 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 4px;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  resize: vertical;
+  tab-size: 12;
+
+  &:focus {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: -1px;
+  }
+}
+
+.cot__tabla--pegado td {
+  vertical-align: middle;
+}
+
+.cot__pegado-error td {
+  background: color-mix(in srgb, var(--mat-sys-error) 6%, transparent);
+}
+
+.cot__pegado-bien,
+.cot__pegado-mal,
+.cot__pegado-repetido {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.cot__pegado-bien {
+  color: #2e7d32;
+}
+
+.cot__pegado-mal {
+  color: var(--mat-sys-error);
+}
+
+.cot__pegado-repetido {
+  color: #b26a00;
+}
+
+.cot__pegado-repetidos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  align-items: center;
+  font-size: 0.9rem;
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    cursor: pointer;
+  }
+}
+
+.cot__pegado-acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.cot__filtro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+
+  mat-form-field {
+    width: min(100%, 360px);
+  }
+}
+
+.cot__producto-fila {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+
+.cot__editar-producto {
+  flex: none;
+  margin: -0.5rem -0.5rem 0 0;
+  opacity: 0.55;
+
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+  }
+}
+
+.cot__cambiar {
+  width: 100%;
+}
+
+.cot__cambiar-ayuda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+
+.cot__control--invalido {
+  border-color: var(--mat-sys-error);
+  color: var(--mat-sys-error);
+}
+
+.cot__atajos {
+  margin-top: 0.25rem;
+}

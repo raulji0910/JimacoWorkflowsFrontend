@@ -33,6 +33,11 @@ export class CotizacionService {
     return this.http.get<ProductoCatalogo[]>(`${this.catalogoUrl}/productos`, { params: { buscar }, ...this.sinRueda });
   }
 
+  /** Pegado desde Excel: los productos activos con esos códigos exactos (los que no existan no vienen). */
+  productosPorCodigo(codigos: string[]): Observable<ProductoCatalogo[]> {
+    return this.http.post<ProductoCatalogo[]>(`${this.catalogoUrl}/productos/por-codigo`, codigos);
+  }
+
   buscarClientes(buscar: string): Observable<ClienteCatalogo[]> {
     return this.http.get<ClienteCatalogo[]>(`${this.catalogoUrl}/clientes`, { params: { buscar }, ...this.sinRueda });
   }
