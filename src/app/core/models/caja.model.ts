@@ -103,6 +103,15 @@ export interface OrdenCompraGiro {
   pasoActual: string | null;
   /** Lo que de verdad se pagó (igual a valor si no hubo diferencia). */
   valorPagado: number;
+  /** 2026-12-18: la plata de esta OC no se usó y la OC se puede pagar en otro giro. */
+  liberada?: boolean;
+  fechaLiberacion?: string | null;
+  liberadaPor?: string | null;
+  motivoLiberacion?: string | null;
+  /** Número del giro que la pagó después (si ya). */
+  pagadaEnGiroNumero?: number | null;
+  /** El administrador puede marcar aquí que la plata de esta OC no se usó (giro cerrado, OC sin aprobar). */
+  puedeMarcarNoUsada?: boolean;
 }
 
 /** Lo pagado por una OC al legalizar un giro de OC. */

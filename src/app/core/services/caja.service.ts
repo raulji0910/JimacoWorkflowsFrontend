@@ -116,6 +116,11 @@ export class CajaService {
     return this.http.post<Giro>(`${this.baseUrl}/${cajaId}/giros/${giroId}/vueltas`, { valor, nota });
   }
 
+  /** El administrador ratifica que la plata de una OC del giro no se usó: vuelve a la caja y la OC queda libre para otro giro. */
+  marcarOcNoUsada(cajaId: number, giroId: number, instanciaDocumentoId: number, motivo: string): Observable<Giro> {
+    return this.http.post<Giro>(`${this.baseUrl}/${cajaId}/giros/${giroId}/ordenes/${instanciaDocumentoId}/no-usada`, { motivo });
+  }
+
   anularGiro(cajaId: number, giroId: number, motivo: string): Observable<Giro> {
     return this.http.post<Giro>(`${this.baseUrl}/${cajaId}/giros/${giroId}/anular`, { motivo });
   }

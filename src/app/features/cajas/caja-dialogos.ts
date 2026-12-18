@@ -682,7 +682,7 @@ interface FilaOtroGasto {
                 <strong>OC {{ o.numeroReferencia }}</strong> · {{ o.proveedor }}
                 <div class="dlg__tenue">Valor de la OC: {{ o.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
                   @if (pagos()[i] === 0) {
-                    <span class="dlg__diferencia">· no se usó: se devuelven {{ o.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</span>
+                    <span class="dlg__diferencia">· no se usó: se devuelven {{ o.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }} y la OC queda libre para otro giro</span>
                   } @else if (pagos()[i] !== null && pagos()[i] !== round(o.valor)) {
                     <span class="dlg__diferencia">· cobraron {{ abs((pagos()[i] ?? 0) - round(o.valor)) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
                       {{ (pagos()[i] ?? 0) > round(o.valor) ? 'de más' : 'de menos' }}</span>
@@ -917,7 +917,7 @@ export type AccionGiro = 'legalizar' | 'vuelta' | 'anular' | 'corregir';
 @Component({
   selector: 'app-giro-detalle-dialog',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, MatDialogModule, MatButtonModule, MatIconModule, SelectorArchivosComponent],
+  imports: [CurrencyPipe, DatePipe, FormsModule, MatDialogModule, MatButtonModule, MatIconModule, SelectorArchivosComponent],
   template: `
     @if (giro(); as g) {
       <h2 mat-dialog-title>Giro #{{ g.numero }} <span class="estado" [class]="'estado estado--' + g.estado">{{ estados[g.estado] }}</span></h2>
@@ -938,7 +938,33 @@ export type AccionGiro = 'legalizar' | 'vuelta' | 'anular' | 'corregir';
                   } @else if (round(o.valorPagado) !== round(o.valor)) {
                     → <strong>pagado {{ o.valorPagado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>&nbsp;<span class="dlg__diferencia">({{ abs(round(o.valorPagado) - round(o.valor)) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }} {{ o.valorPagado > o.valor ? 'de más' : 'de menos' }})&nbsp;</span>
                   }
-                  <span class="dlg__tenue">({{ o.pasoActual ?? 'aprobada' }})</span></div>
+                  <span class="dlg__tenue">({{ o.pasoActual ?? 'aprobada' }})</span>
+                  @if (o.liberada) {
+                    <div class="dlg__liberada">
+                      <mat-icon inline>undo</mat-icon>
+                      Liberada{{ o.liberadaPor ? ' por ' + o.liberadaPor : '' }}{{ o.fechaLiberacion ? ' el ' + (o.fechaLiberacion | date: 'dd/MM/yyyy hh:mm a') : '' }}{{ o.motivoLiberacion ? ': ' + o.motivoLiberacion : '' }}
+                      · <strong>{{ o.pagadaEnGiroNumero ? 'pagada después en el giro #' + o.pagadaEnGiroNumero : 'esperando otro giro' }}</strong>
+                    </div>
+                  } @else if (o.puedeMarcarNoUsada) {
+                    @if (porLiberar() === o.instanciaDocumentoId) {
+                      <div class="dlg__liberar">
+                        <p class="dlg__tenue">Se devuelven {{ round(o.valorPagado) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }} a la caja y la OC
+                          {{ o.numeroReferencia }} vuelve a "esperando giro" para pagarla en otro. El resto del giro no cambia.</p>
+                        <textarea class="dlg__motivo" rows="2" maxlength="500" [(ngModel)]="motivoLiberar"
+                          placeholder="Motivo (obligatorio): por qué no se usó esa plata" aria-label="Motivo"></textarea>
+                        <div class="dlg__acciones-persona">
+                          <button mat-button type="button" (click)="porLiberar.set(null)" [disabled]="ocupado()">Cancelar</button>
+                          <button mat-flat-button type="button" (click)="liberar(o)" [disabled]="ocupado() || !motivoLiberar.trim()">
+                            Confirmar: no se usó</button>
+                        </div>
+                      </div>
+                    } @else {
+                      <button mat-button type="button" class="dlg__boton-liberar" (click)="porLiberar.set(o.instanciaDocumentoId); motivoLiberar = ''"
+                        title="Si se ratifica que la plata de esta OC no se usó: vuelve a la caja y la OC se puede pagar en otro giro">
+                        Esta OC no se usó</button>
+                    }
+                  }
+                </div>
               }
             </dd>
           }
@@ -1056,6 +1082,9 @@ export class GiroDetalleDialogComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly ocupado = signal(false);
   readonly porQuitar = signal<number | null>(null);
+  /** OC que el administrador está marcando como "no se usó" (2026-12-18). */
+  readonly porLiberar = signal<number | null>(null);
+  motivoLiberar = '';
   nuevos: File[] = [];
 
   /** Los del giro y los de la legalización por separado. */
@@ -1107,6 +1136,24 @@ export class GiroDetalleDialogComponent implements OnInit {
       error: (e: HttpErrorResponse) => {
         this.ocupado.set(false);
         this.error.set(mensaje(e, 'No se pudo quitar el archivo.'));
+      }
+    });
+  }
+
+  liberar(o: OrdenCompraGiro): void {
+    const motivo = this.motivoLiberar.trim();
+    if (!motivo) return;
+    this.ocupado.set(true);
+    this.error.set(null);
+    this.servicio.marcarOcNoUsada(this.data.cajaId, this.data.giroId, o.instanciaDocumentoId, motivo).subscribe({
+      next: (g) => {
+        this.giro.set(g);
+        this.porLiberar.set(null);
+        this.ocupado.set(false);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.ocupado.set(false);
+        this.error.set(mensaje(e, 'No se pudo marcar la OC como no usada.'));
       }
     });
   }

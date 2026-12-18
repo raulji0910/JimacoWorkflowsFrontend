@@ -291,7 +291,8 @@ export class CajaDetalleComponent implements OnInit {
           numeroAnulado: g.numero,
           beneficiario: g.beneficiario,
           conceptoId: g.ordenesCompra.length ? null : g.concepto.id,
-          ordenesCompraIds: g.ordenesCompra.map((o) => o.instanciaDocumentoId),
+          // Las OC cuya plata no se usó no van en la corrección (se pagan aparte).
+          ordenesCompraIds: g.ordenesCompra.filter((o) => !o.liberada).map((o) => o.instanciaDocumentoId),
           nota: g.nota,
           valor: g.valorEntregado
         };
