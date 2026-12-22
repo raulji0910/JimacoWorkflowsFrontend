@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
-import { authGuard, adminGuard, puedeDevolverCualquierDocumentoGuard, puedeVerAlistamientoGuard, puedeVerAlistamientoFerrealiadosGuard, puedeVerCuentasPorPagarGuard, puedeVerPagosGuard, puedeVerSeguimientoPagosGuard, puedeVerConciliacionGuard, puedeVerFacturasProveedorGuard, puedeCrearCotizacionesGuard, puedeVerCajasGuard } from './core/guards/auth.guard';
+import { authGuard, adminGuard, puedeDevolverCualquierDocumentoGuard, puedeVerAlistamientoGuard, puedeVerAlistamientoFerrealiadosGuard, puedeVerCuentasPorPagarGuard, puedeVerPagosGuard, puedeVerSeguimientoPagosGuard, puedeVerConciliacionGuard, puedeVerFacturasProveedorGuard, puedeCrearCotizacionesGuard,
+  puedeCrearOrdenesCompraGuard, puedeVerCajasGuard } from './core/guards/auth.guard';
 import { cambiosSinGuardarGuard } from './core/guards/cambios-sin-guardar.guard';
 
 export const routes: Routes = [
@@ -122,6 +123,24 @@ export const routes: Routes = [
         path: 'cotizaciones/:id',
         loadComponent: () => import('./features/cotizaciones/cotizacion-editor.component').then((m) => m.CotizacionEditorComponent),
         canActivate: [puedeCrearCotizacionesGuard],
+        canDeactivate: [cambiosSinGuardarGuard]
+      },
+      {
+        // Órdenes de compra armadas en el portal, creadas en WO y metidas solas al flujo (2026-12-21).
+        path: 'ordenes-compra',
+        loadComponent: () => import('./features/ordenes-compra/ordenes-compra-list.component').then((m) => m.OrdenesCompraListComponent),
+        canActivate: [puedeCrearOrdenesCompraGuard]
+      },
+      {
+        path: 'ordenes-compra/nueva',
+        loadComponent: () => import('./features/ordenes-compra/orden-compra-editor.component').then((m) => m.OrdenCompraEditorComponent),
+        canActivate: [puedeCrearOrdenesCompraGuard],
+        canDeactivate: [cambiosSinGuardarGuard]
+      },
+      {
+        path: 'ordenes-compra/:id',
+        loadComponent: () => import('./features/ordenes-compra/orden-compra-editor.component').then((m) => m.OrdenCompraEditorComponent),
+        canActivate: [puedeCrearOrdenesCompraGuard],
         canDeactivate: [cambiosSinGuardarGuard]
       },
       {

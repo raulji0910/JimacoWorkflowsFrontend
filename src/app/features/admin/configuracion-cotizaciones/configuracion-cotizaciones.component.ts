@@ -16,7 +16,8 @@ const PREFIJO_PRUEBA = 'PRUEB';
 /**
  * Administración → Config. de cotizaciones (2026-11-26): prefijo con el que el Sincronizador crea las
  * cotizaciones del portal en World Office y el interruptor para crearlas o no — igual que el prefijo
- * del CE en "Config. de pagos". El Sincronizador lo lee de la Api en cada corrida.
+ * del CE en "Config. de pagos". El Sincronizador lo lee de la Api en cada corrida. Desde 2026-12-21 también
+ * el prefijo y el interruptor de las órdenes de compra del portal.
  */
 @Component({
   selector: 'app-configuracion-cotizaciones',
@@ -24,7 +25,7 @@ const PREFIJO_PRUEBA = 'PRUEB';
   imports: [DatePipe, FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSlideToggleModule],
   template: `
     <div class="cfg">
-      <h2>Configuración de cotizaciones</h2>
+      <h2>Configuración de documentos en World Office</h2>
 
       @if (guardada(); as g) {
         <section class="cfg__tarjeta">
@@ -73,18 +74,68 @@ const PREFIJO_PRUEBA = 'PRUEB';
             </div>
           }
 
-          <div class="cfg__pie">
-            @if (g.fechaActualizacion) {
-              <span class="cfg__auditoria">Último cambio: {{ g.actualizadoPor }} · {{ g.fechaActualizacion | date: 'dd/MM/yyyy h:mm a' }}</span>
-            } @else {
-              <span></span>
-            }
-            <button mat-flat-button (click)="guardar()" [disabled]="!hayCambios() || !prefijoValido() || guardando()">
-              <mat-icon>save</mat-icon>
-              Guardar
-            </button>
-          </div>
         </section>
+
+        <section class="cfg__tarjeta">
+          <div class="cfg__cabeza">
+            <mat-icon>shopping_cart</mat-icon>
+            <div>
+              <h3>Órdenes de compra en World Office</h3>
+              <p>
+                Cuando Compras envía una OC desde el portal, el Sincronizador la crea en World Office con este prefijo
+                (en espera de aprobación) y luego la mete sola al flujo de aprobación.
+              </p>
+            </div>
+          </div>
+
+          <div class="cfg__estado" [class.cfg__estado--encendido]="g.crearOrdenesCompraEnWorldOffice">
+            <mat-icon>{{ g.crearOrdenesCompraEnWorldOffice ? 'check_circle' : 'pause_circle' }}</mat-icon>
+            <span>
+              Hoy: <strong>{{ g.crearOrdenesCompraEnWorldOffice ? 'se crean órdenes de compra' : 'NO se crean órdenes de compra' }}</strong> · prefijo
+              <strong>{{ g.prefijoOrdenCompra }}</strong>
+              @if (g.prefijoOrdenCompra === prefijoPrueba) {
+                (de prueba)
+              }
+              @if (g.ordenesCompraEnCola > 0) {
+                · {{ g.ordenesCompraEnCola }} esperando a crearse
+              }
+            </span>
+          </div>
+
+          <mat-form-field appearance="outline" class="cfg__prefijo">
+            <mat-label>Prefijo de la orden de compra</mat-label>
+            <input matInput [ngModel]="prefijoOc()" (ngModelChange)="prefijoOc.set($event.toUpperCase())" maxlength="20" autocomplete="off" style="text-transform: uppercase" />
+            <mat-hint>Producción: OC · Pruebas: {{ prefijoPrueba }}</mat-hint>
+          </mat-form-field>
+          @if (prefijoOc() && !prefijoOcValido()) {
+            <span class="cfg__error">Solo letras, números y guion (por ejemplo OC).</span>
+          }
+
+          <mat-slide-toggle [ngModel]="crearOc()" (ngModelChange)="crearOc.set($event)">Crear órdenes de compra en World Office</mat-slide-toggle>
+
+          @if (crearOc() && hayCambiosOc()) {
+            <div class="cfg__aviso">
+              <mat-icon>warning</mat-icon>
+              <span>
+                Al guardar, el Sincronizador creará órdenes de compra
+                <strong>{{ prefijoOc() === prefijoPrueba ? 'de prueba' : 'REALES' }}</strong> con el prefijo
+                <strong>{{ prefijoOc() }}</strong> en su próxima corrida, y entrarán al flujo de aprobación.
+              </span>
+            </div>
+          }
+        </section>
+
+        <div class="cfg__pie">
+          @if (g.fechaActualizacion) {
+            <span class="cfg__auditoria">Último cambio: {{ g.actualizadoPor }} · {{ g.fechaActualizacion | date: 'dd/MM/yyyy h:mm a' }}</span>
+          } @else {
+            <span></span>
+          }
+          <button mat-flat-button (click)="guardar()" [disabled]="!hayCambios() || !prefijoValido() || !prefijoOcValido() || guardando()">
+            <mat-icon>save</mat-icon>
+            Guardar
+          </button>
+        </div>
       }
     </div>
   `,
@@ -123,11 +174,18 @@ export class ConfiguracionCotizacionesComponent implements OnInit {
   readonly guardada = signal<ConfiguracionDocumentosWO | null>(null);
   readonly prefijo = signal('');
   readonly crear = signal(false);
+  readonly prefijoOc = signal('');
+  readonly crearOc = signal(false);
 
   readonly prefijoValido = computed(() => /^[A-Z0-9-]{1,20}$/.test(this.prefijo().trim()));
+  readonly prefijoOcValido = computed(() => /^[A-Z0-9-]{1,20}$/.test(this.prefijoOc().trim()));
+  readonly hayCambiosOc = computed(() => {
+    const g = this.guardada();
+    return !!g && (g.prefijoOrdenCompra !== this.prefijoOc().trim() || g.crearOrdenesCompraEnWorldOffice !== this.crearOc());
+  });
   readonly hayCambios = computed(() => {
     const g = this.guardada();
-    return !!g && (g.prefijoCotizacion !== this.prefijo().trim() || g.crearCotizacionesEnWorldOffice !== this.crear());
+    return !!g && (g.prefijoCotizacion !== this.prefijo().trim() || g.crearCotizacionesEnWorldOffice !== this.crear() || this.hayCambiosOc());
   });
 
   ngOnInit(): void {
@@ -139,7 +197,13 @@ export class ConfiguracionCotizacionesComponent implements OnInit {
 
   guardar(): void {
     this.guardando.set(true);
-    this.servicio.actualizarConfiguracion({ prefijoCotizacion: this.prefijo().trim(), crearCotizacionesEnWorldOffice: this.crear() }).subscribe({
+    this.servicio
+      .actualizarConfiguracion({
+        prefijoCotizacion: this.prefijo().trim(),
+        crearCotizacionesEnWorldOffice: this.crear(),
+        prefijoOrdenCompra: this.prefijoOc().trim(),
+        crearOrdenesCompraEnWorldOffice: this.crearOc()
+      }).subscribe({
       next: (c) => {
         this.guardando.set(false);
         this.aplicar(c);
@@ -156,5 +220,7 @@ export class ConfiguracionCotizacionesComponent implements OnInit {
     this.guardada.set(c);
     this.prefijo.set(c.prefijoCotizacion);
     this.crear.set(c.crearCotizacionesEnWorldOffice);
+    this.prefijoOc.set(c.prefijoOrdenCompra);
+    this.crearOc.set(c.crearOrdenesCompraEnWorldOffice);
   }
 }

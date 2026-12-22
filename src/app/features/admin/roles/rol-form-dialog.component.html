@@ -108,6 +108,17 @@
   </div>
 
   <div class="rol-dialogo__opcion">
+    <mat-slide-toggle [(ngModel)]="puedeCrearOrdenesCompra" name="puedeCrearOrdenesCompra">
+      Crea órdenes de compra
+    </mat-slide-toggle>
+    <p class="form-dialogo__ayuda">
+      Menú "Órdenes de compra": arma la OC en el portal (desde una cotización o suelta, con el último costo y
+      proveedor de cada producto); al enviarla se crea en World Office y entra sola al flujo de aprobación.
+      Requiere tener "Usuario de WO" y "Persona en WO" en su usuario.
+    </p>
+  </div>
+
+  <div class="rol-dialogo__opcion">
     <mat-slide-toggle [(ngModel)]="puedeAdministrarCajaJimaco" name="puedeAdministrarCajaJimaco">
       Administrador de la caja menor de Jimaco
     </mat-slide-toggle>

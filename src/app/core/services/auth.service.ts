@@ -119,6 +119,11 @@ export class AuthService {
     return this.sesion()?.puedeCrearCotizaciones ?? false;
   }
 
+  /** Menú Órdenes de compra (rol "Crea órdenes de compra") — ver Rol.PuedeCrearOrdenesCompra. */
+  puedeCrearOrdenesCompra(): boolean {
+    return this.sesion()?.puedeCrearOrdenesCompra ?? false;
+  }
+
   /** Menú Cajas (2026-11-27): administrador o girador de alguna caja menor. */
   puedeVerCajas(): boolean {
     return this.sesion()?.puedeVerCajas ?? false;

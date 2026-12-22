@@ -31,4 +31,6 @@ export interface LoginResponse {
   puedeVerCajas?: boolean;
   // Facturas de proveedor automáticas (2026-12-07): aprueba las FCJ que se graban en WO.
   puedeContabilizarFacturasProveedor?: boolean;
+  // Menú Órdenes de compra (2026-12-21) — ver Rol.PuedeCrearOrdenesCompra en el backend.
+  puedeCrearOrdenesCompra?: boolean;
 }

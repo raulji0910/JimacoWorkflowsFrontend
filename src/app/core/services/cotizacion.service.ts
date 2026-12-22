@@ -52,7 +52,12 @@ export class CotizacionService {
     return this.http.get<ConfiguracionDocumentosWO>(`${this.catalogoUrl}/configuracion`);
   }
 
-  actualizarConfiguracion(dto: { prefijoCotizacion: string; crearCotizacionesEnWorldOffice: boolean }): Observable<ConfiguracionDocumentosWO> {
+  actualizarConfiguracion(dto: {
+    prefijoCotizacion: string;
+    crearCotizacionesEnWorldOffice: boolean;
+    prefijoOrdenCompra?: string;
+    crearOrdenesCompraEnWorldOffice?: boolean;
+  }): Observable<ConfiguracionDocumentosWO> {
     return this.http.put<ConfiguracionDocumentosWO>(`${this.catalogoUrl}/configuracion`, dto);
   }
 

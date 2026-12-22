@@ -53,6 +53,7 @@ export class LayoutComponent {
   readonly puedeVerFacturasProveedor =
     this.authService.esAdmin() || this.authService.puedeContabilizarFacturasProveedor();
   readonly puedeCrearCotizaciones = this.authService.puedeCrearCotizaciones();
+  readonly puedeCrearOrdenesCompra = this.authService.puedeCrearOrdenesCompra();
   readonly puedeVerCajas = this.authService.puedeVerCajas();
   readonly puedeVerSeguimientoPagos = this.authService.puedeVerSeguimientoPagos();
   readonly version = environment.version;

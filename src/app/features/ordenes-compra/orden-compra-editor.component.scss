@@ -1,0 +1,132 @@
+// Editor de OC: reutiliza los estilos del de cotizaciones (cot__*); aquí solo lo propio de la OC.
+.cot__agregar .cot__buscar-producto {
+  margin-bottom: 0;
+}
+
+.cot__agregar {
+  margin-bottom: 0.75rem;
+}
+
+.oc {
+  &__confirmar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid #f0c36d;
+    border-radius: 8px;
+    background: #fff8e1;
+    color: #5d4200;
+
+    h3 {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin: 0;
+      font: var(--mat-sys-title-medium);
+    }
+
+    ul {
+      margin: 0;
+      padding-left: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+  }
+
+  &__faltan {
+    margin: 0;
+    color: var(--mat-sys-error);
+    font-weight: 500;
+  }
+
+  &__confirmar-acciones,
+  &__cot-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  &__cot-acciones > span {
+    margin-right: auto;
+  }
+
+  &__cotizacion {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  &__cotizacion-fila {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+
+    h3 {
+      margin: 0;
+      font: var(--mat-sys-title-medium);
+    }
+  }
+
+  &__cot-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0 0 0 0.75rem;
+    border-radius: 999px;
+    background: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+    font-weight: 500;
+  }
+
+  &__cot-numero {
+    width: 150px;
+  }
+
+  &__cot-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.75rem;
+    border-radius: 8px;
+    background: var(--mat-sys-surface-container-low);
+  }
+
+  &__cot-titulo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  &__linea-apagada td {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  &__ultima {
+    margin-top: 0.15rem;
+    white-space: nowrap;
+  }
+
+  &__ancho {
+    grid-column: span 2;
+  }
+
+  &__iva {
+    min-width: 4.5rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .oc__ancho {
+    grid-column: auto;
+  }
+}
+
+// Estado en WO: WO no aceptó la aprobación/rechazo escrito desde el portal.
+.oc__conflicto-wo {
+  color: var(--mat-sys-error, #b3261e);
+}

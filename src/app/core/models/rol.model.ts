@@ -24,6 +24,8 @@ export interface Rol {
   puedeCrearCotizaciones?: boolean;
   // Facturas de proveedor automáticas (2026-12-07) — ver Rol.PuedeContabilizarFacturasProveedor en el backend.
   puedeContabilizarFacturasProveedor?: boolean;
+  // Órdenes de compra creadas desde el portal en WO (2026-12-21) — ver Rol.PuedeCrearOrdenesCompra en el backend.
+  puedeCrearOrdenesCompra?: boolean;
   // Cajas menores (2026-11-27): administrador y girador de cada caja.
   puedeAdministrarCajaJimaco?: boolean;
   puedeGirarCajaJimaco?: boolean;
@@ -51,6 +53,8 @@ export interface RolCrear {
   puedeCrearCotizaciones?: boolean;
   // Facturas de proveedor automáticas (2026-12-07) — ver Rol.PuedeContabilizarFacturasProveedor en el backend.
   puedeContabilizarFacturasProveedor?: boolean;
+  // Órdenes de compra creadas desde el portal en WO (2026-12-21) — ver Rol.PuedeCrearOrdenesCompra en el backend.
+  puedeCrearOrdenesCompra?: boolean;
   // Cajas menores (2026-11-27): administrador y girador de cada caja.
   puedeAdministrarCajaJimaco?: boolean;
   puedeGirarCajaJimaco?: boolean;
@@ -79,6 +83,8 @@ export interface RolActualizar {
   puedeCrearCotizaciones?: boolean;
   // Facturas de proveedor automáticas (2026-12-07) — ver Rol.PuedeContabilizarFacturasProveedor en el backend.
   puedeContabilizarFacturasProveedor?: boolean;
+  // Órdenes de compra creadas desde el portal en WO (2026-12-21) — ver Rol.PuedeCrearOrdenesCompra en el backend.
+  puedeCrearOrdenesCompra?: boolean;
   // Cajas menores (2026-11-27): administrador y girador de cada caja.
   puedeAdministrarCajaJimaco?: boolean;
   puedeGirarCajaJimaco?: boolean;

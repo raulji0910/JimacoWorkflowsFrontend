@@ -37,6 +37,7 @@ export class RolFormDialogComponent {
   puedeConsultarPagos = this.data.rol?.puedeConsultarPagos ?? false;
   puedeVerConciliacion = this.data.rol?.puedeVerConciliacion ?? false;
   puedeCrearCotizaciones = this.data.rol?.puedeCrearCotizaciones ?? false;
+  puedeCrearOrdenesCompra = this.data.rol?.puedeCrearOrdenesCompra ?? false;
   puedeContabilizarFacturasProveedor = this.data.rol?.puedeContabilizarFacturasProveedor ?? false;
   puedeAdministrarCajaJimaco = this.data.rol?.puedeAdministrarCajaJimaco ?? false;
   puedeGirarCajaJimaco = this.data.rol?.puedeGirarCajaJimaco ?? false;
@@ -61,6 +62,7 @@ export class RolFormDialogComponent {
         puedeConsultarPagos: this.puedeConsultarPagos,
         puedeVerConciliacion: this.puedeVerConciliacion,
         puedeCrearCotizaciones: this.puedeCrearCotizaciones,
+        puedeCrearOrdenesCompra: this.puedeCrearOrdenesCompra,
         puedeContabilizarFacturasProveedor: this.puedeContabilizarFacturasProveedor,
         puedeAdministrarCajaJimaco: this.puedeAdministrarCajaJimaco,
         puedeGirarCajaJimaco: this.puedeGirarCajaJimaco,
@@ -82,6 +84,7 @@ export class RolFormDialogComponent {
         puedeConsultarPagos: this.puedeConsultarPagos,
         puedeVerConciliacion: this.puedeVerConciliacion,
         puedeCrearCotizaciones: this.puedeCrearCotizaciones,
+        puedeCrearOrdenesCompra: this.puedeCrearOrdenesCompra,
         puedeContabilizarFacturasProveedor: this.puedeContabilizarFacturasProveedor,
         puedeAdministrarCajaJimaco: this.puedeAdministrarCajaJimaco,
         puedeGirarCajaJimaco: this.puedeGirarCajaJimaco,

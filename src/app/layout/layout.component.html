@@ -67,6 +67,13 @@
         </a>
       }
 
+      @if (puedeCrearOrdenesCompra) {
+        <a mat-list-item routerLink="/ordenes-compra" routerLinkActive="activo" (click)="esMovil() && sidenav.close()">
+          <mat-icon matListItemIcon>shopping_cart</mat-icon>
+          <span matListItemTitle>Órdenes de compra</span>
+        </a>
+      }
+
       @if (puedeVerCajas) {
         <a mat-list-item routerLink="/cajas" routerLinkActive="activo" (click)="esMovil() && sidenav.close()">
           <mat-icon matListItemIcon>savings</mat-icon>
@@ -112,7 +119,7 @@
         </a>
         <a mat-list-item routerLink="/admin/cotizaciones" routerLinkActive="activo" (click)="esMovil() && sidenav.close()">
           <mat-icon matListItemIcon>request_quote</mat-icon>
-          <span matListItemTitle>Config. de cotizaciones</span>
+          <span matListItemTitle>Config. de documentos WO</span>
         </a>
         <a mat-list-item routerLink="/facturas-proveedor" [queryParams]="{ parametros: 1 }" (click)="esMovil() && sidenav.close()">
           <mat-icon matListItemIcon>request_quote</mat-icon>

@@ -26,3 +26,28 @@
     }
   }
 }
+
+// Estado de la OC en el flujo de aprobación (Órdenes de compra del portal, 2026-12-21).
+@mixin estados-aprobacion {
+  .aprobacion {
+    display: inline-block;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    white-space: nowrap;
+    background: #fff8e1;
+    color: #8d5a00;
+
+    &--Completado {
+      background: #e8f5e9;
+      color: #1b5e20;
+    }
+
+    &--Devuelto,
+    &--Rechazado {
+      background: var(--mat-sys-error-container);
+      color: var(--mat-sys-on-error-container);
+    }
+  }
+}

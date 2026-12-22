@@ -128,6 +128,17 @@ export const puedeCrearCotizacionesGuard: CanActivateFn = () => {
   return false;
 };
 
+/** Menú Órdenes de compra (2026-12-21) — rol "Crea órdenes de compra" (ver Rol.PuedeCrearOrdenesCompra). */
+export const puedeCrearOrdenesCompraGuard: CanActivateFn = () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+
+  if (authService.puedeCrearOrdenesCompra()) return true;
+
+  router.navigate(['/pendientes']);
+  return false;
+};
+
 /** Menú Cajas (2026-11-27) — administrador o girador de alguna caja menor. */
 export const puedeVerCajasGuard: CanActivateFn = () => {
   const authService = inject(AuthService);

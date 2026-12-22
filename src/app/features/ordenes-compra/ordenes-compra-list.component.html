@@ -1,0 +1,106 @@
+<section class="cotizaciones">
+  <header class="cotizaciones__header">
+    <div>
+      <h2>Órdenes de compra</h2>
+      <p class="cotizaciones__descripcion">
+        Se arman aquí (desde una cotización o sueltas); al enviarlas se crean en World Office y entran solas al flujo de aprobación.
+      </p>
+    </div>
+    <a mat-flat-button routerLink="/ordenes-compra/nueva">
+      <mat-icon>add</mat-icon>
+      Nueva orden de compra
+    </a>
+  </header>
+
+  <div class="cotizaciones__filtros">
+    <mat-button-toggle-group [value]="filtro()" (change)="filtro.set($event.value)" aria-label="Estado">
+      <mat-button-toggle value="Todas">Todas ({{ conteo().Todas }})</mat-button-toggle>
+      <mat-button-toggle value="Borrador">Borrador ({{ conteo().Borrador }})</mat-button-toggle>
+      <mat-button-toggle value="PorCrear">Creando ({{ conteo().PorCrear }})</mat-button-toggle>
+      <mat-button-toggle value="Creada">Creadas ({{ conteo().Creada }})</mat-button-toggle>
+      <mat-button-toggle value="Error">Rechazadas ({{ conteo().Error }})</mat-button-toggle>
+    </mat-button-toggle-group>
+
+    <mat-form-field appearance="outline" class="cotizaciones__buscar" subscriptSizing="dynamic">
+      <mat-label>Buscar proveedor, COT o número</mat-label>
+      <input matInput [ngModel]="buscar()" (ngModelChange)="buscar.set($event)" />
+      <mat-icon matSuffix>search</mat-icon>
+    </mat-form-field>
+  </div>
+
+  @if (error()) {
+    <p class="cotizaciones__error">{{ error() }}</p>
+  }
+
+  <div class="cotizaciones__tabla-contenedor">
+    <table class="cotizaciones__tabla">
+      <thead>
+        <tr>
+          <th>Estado</th>
+          <th>Número WO</th>
+          <th>Proveedor</th>
+          <th>Cotización</th>
+          <th>Aprobación</th>
+          <th class="numero">Productos</th>
+          <th class="numero">Total</th>
+          <th>Última modificación</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (o of visibles(); track o.id) {
+          <tr (click)="abrir(o)" tabindex="0" (keydown.enter)="abrir(o)">
+            <td>
+              <span class="estado" [class]="'estado estado--' + o.estado" [matTooltip]="o.mensajeError ?? ''">
+                {{ etiquetas[o.estado] }}
+              </span>
+            </td>
+            <td class="cotizaciones__numero">
+              @if (o.numeroWO !== null) {
+                {{ o.prefijoWO }} {{ o.numeroWO }}
+              } @else {
+                <span class="cotizaciones__tenue">—</span>
+              }
+            </td>
+            <td>{{ o.proveedorNombre ?? 'Sin proveedor' }}</td>
+            <td>
+              @if (o.cotizacionOrigen) {
+                COT {{ o.cotizacionOrigen }}
+              } @else {
+                <span class="cotizaciones__tenue">—</span>
+              }
+            </td>
+            <td>
+              @if (o.estadoAprobacion) {
+                <span [class]="'aprobacion aprobacion--' + o.estadoAprobacion">
+                  {{ etiquetasAprobacion[o.estadoAprobacion] ?? o.estadoAprobacion }}
+                </span>
+                @if (o.pasoActual) {
+                  <div class="cotizaciones__tenue">{{ o.pasoActual }}</div>
+                }
+              } @else if (o.estado === 'Creada') {
+                <span class="cotizaciones__tenue">Entrando al flujo…</span>
+              } @else {
+                <span class="cotizaciones__tenue">—</span>
+              }
+            </td>
+            <td class="numero">{{ o.renglones }}</td>
+            <td class="numero">{{ o.total | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
+            <td>{{ o.fechaActualizacion | date: 'dd/MM/yyyy HH:mm' }}</td>
+          </tr>
+        } @empty {
+          @if (!cargando()) {
+            <tr class="cotizaciones__vacio">
+              <td colspan="8">
+                @if (ordenes().length === 0) {
+                  Todavía no has armado órdenes de compra. Empieza con "Nueva orden de compra".
+                } @else {
+                  Ninguna orden de compra coincide con el filtro.
+                }
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

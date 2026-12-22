@@ -1,0 +1,594 @@
+<section class="cot">
+  <header class="cot__header">
+    <div class="cot__titulo">
+      <a mat-icon-button routerLink="/ordenes-compra" aria-label="Volver a órdenes de compra"><mat-icon>arrow_back</mat-icon></a>
+      <h2>
+        @if (orden()?.numeroWO != null) {
+          Orden de compra {{ orden()!.prefijoWO }} {{ orden()!.numeroWO }}
+        } @else if (orden()) {
+          Orden de compra (borrador #{{ orden()!.id }})
+        } @else {
+          Nueva orden de compra
+        }
+      </h2>
+      <span [class]="'estado estado--' + estado()">{{ etiquetas[estado()] }}</span>
+    </div>
+
+    <div class="cot__acciones">
+      @if (orden()) {
+        <button mat-stroked-button type="button" (click)="copiar()" matTooltip="Crea una orden de compra nueva en borrador con este mismo contenido">
+          <mat-icon>content_copy</mat-icon> Copiar
+        </button>
+      }
+      @if (orden() && estado() === 'Borrador') {
+        <button mat-stroked-button type="button" class="cot__borrar" (click)="eliminar()">
+          <mat-icon>delete</mat-icon> {{ confirmandoBorrado() ? '¿Seguro? Borrar' : 'Borrar' }}
+        </button>
+      }
+      @if (editable()) {
+        <button mat-stroked-button type="button" (click)="guardar()" [disabled]="ocupado()">
+          <mat-icon>save</mat-icon> Guardar borrador
+        </button>
+        <button mat-flat-button type="button" (click)="pedirEnvio()" [disabled]="ocupado() || renglones().length === 0"
+          matTooltip="La crea en World Office y la manda sola al flujo de aprobación. No uses 'Solicitar aprobación' en WO.">
+          <mat-icon>send</mat-icon> Crear en World Office
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (estado() === 'PorCrear') {
+    <div class="cot__aviso cot__aviso--creando">
+      <mat-icon>hourglass_top</mat-icon>
+      <span>Creando en World Office… el número aparece aquí solo en menos de un minuto (no hace falta recargar).</span>
+    </div>
+  }
+  @if (estado() === 'Creada') {
+    <div class="cot__aviso cot__aviso--creada">
+      <mat-icon>check_circle</mat-icon>
+      <span>
+        Creada en World Office como <strong>{{ orden()!.prefijoWO }} {{ orden()!.numeroWO }}</strong>
+        el {{ orden()!.fechaCreacionWO | date: 'dd/MM/yyyy HH:mm' }}.
+        @if (orden()!.instanciaDocumentoId) {
+          Aprobación:
+          <strong>{{ etiquetasAprobacion[orden()!.estadoAprobacion ?? ''] ?? orden()!.estadoAprobacion }}</strong>
+          @if (orden()!.pasoActual) {
+            (paso: {{ orden()!.pasoActual }})
+          }
+          · <a [routerLink]="['/documentos', orden()!.instanciaDocumentoId]">Ver en el flujo</a>.
+          @switch (orden()!.aprobacionEnWO) {
+            @case ('EnEspera') {
+              En WO: <strong>en espera de aprobación</strong>.
+            }
+            @case ('Pendiente') {
+              @if (orden()!.estadoAprobacion === 'Rechazado') {
+                En WO: <strong>el rechazo aún no se refleja</strong> (lo hace el Sincronizador en su siguiente pasada).
+              } @else if (orden()!.estadoAprobacion === 'Devuelto') {
+                En WO: <strong>la devolución aún no se refleja</strong> (lo hace el Sincronizador en su siguiente pasada).
+              } @else {
+                En WO: <strong>aún no marcada como aprobada</strong> (lo hace el Sincronizador en su siguiente pasada).
+              }
+            }
+            @case ('Reflejada') {
+              @if (orden()!.estadoAprobacion === 'Rechazado') {
+                En WO: <strong>rechazada</strong> el {{ orden()!.fechaEscrituraWO | date: 'dd/MM/yyyy HH:mm' }}.
+              } @else if (orden()!.estadoAprobacion === 'Devuelto') {
+                En WO: <strong>de nuevo en espera</strong> desde el {{ orden()!.fechaEscrituraWO | date: 'dd/MM/yyyy HH:mm' }}.
+              } @else {
+                En WO: <strong>aprobada</strong> el {{ orden()!.fechaEscrituraWO | date: 'dd/MM/yyyy HH:mm' }}.
+              }
+            }
+            @case ('Conflicto') {
+              <span class="oc__conflicto-wo">En WO: <strong>no se pudo marcar</strong>: {{ orden()!.conflictoWO }}</span>
+            }
+          }
+        } @else {
+          Entrando al flujo de aprobación (lo hace el Sincronizador en su siguiente pasada; esta pantalla se actualiza sola).
+        }
+        No uses "Solicitar aprobación" en WO para esta OC: ya va por el portal.
+      </span>
+    </div>
+  }
+  @if (estado() === 'Error') {
+    <div class="cot__aviso cot__aviso--error">
+      <mat-icon>error</mat-icon>
+      <span>World Office no la aceptó: {{ orden()!.mensajeError }} Corrígela y vuelve a enviarla.</span>
+    </div>
+  }
+  @if (error()) {
+    <div class="cot__aviso cot__aviso--error" role="alert">
+      <mat-icon>warning</mat-icon>
+      <span>{{ error() }}</span>
+    </div>
+  }
+
+  <!-- ---------------- Confirmación del envío (la advertencia del botón) ---------------- -->
+  @if (confirmandoEnvio() && editable()) {
+    <div class="oc__confirmar" role="alertdialog" aria-labelledby="oc-confirmar-titulo">
+      <h3 id="oc-confirmar-titulo"><mat-icon>info</mat-icon> Antes de crearla en World Office</h3>
+      @if (faltantes().length > 0) {
+        <p class="oc__faltan">Falta: {{ faltantes().join(', ') }}.</p>
+      } @else {
+        <ul>
+          <li>
+            Se crea en World Office por <strong>{{ totales().total | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
+            a nombre de <strong>{{ proveedor()?.nombre }}</strong>, quedando <strong>en espera de aprobación</strong>.
+          </li>
+          <li>Entra <strong>sola</strong> al flujo de aprobación del portal en los minutos siguientes.</li>
+          <li>
+            <strong>No</strong> oprimas "Solicitar aprobación" en World Office para esta OC. Solo si te la devuelven y la corriges
+            allá, vuelves a solicitarla desde WO.
+          </li>
+          <li>Después de creada, cualquier corrección se hace en World Office.</li>
+        </ul>
+      }
+      <div class="oc__confirmar-acciones">
+        <button mat-button type="button" (click)="confirmandoEnvio.set(false)">Cancelar</button>
+        <button mat-flat-button type="button" (click)="enviar()" [disabled]="ocupado() || faltantes().length > 0">
+          <mat-icon>send</mat-icon> Sí, crear y enviar a aprobación
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- ---------------- Encabezado ---------------- -->
+  <div class="cot__panel cot__encabezado">
+    <mat-form-field appearance="outline" class="cot__cliente">
+      <mat-label>Proveedor</mat-label>
+      <input matInput [ngModel]="textoProveedor" (ngModelChange)="buscarProveedor($event)" [matAutocomplete]="autoProveedor"
+        [disabled]="bloqueado()" placeholder="Nombre o NIT" />
+      @if (proveedor() && !bloqueado()) {
+        <button matSuffix mat-icon-button type="button" (click)="quitarProveedor()" aria-label="Quitar proveedor"><mat-icon>close</mat-icon></button>
+      }
+      @if (proveedor()) {
+        <mat-hint>NIT {{ proveedor()!.identificacion }} · Plazo {{ plazoDias() }} días</mat-hint>
+      }
+      <mat-autocomplete #autoProveedor="matAutocomplete" [displayWith]="nombreProveedor" (optionSelected)="elegirProveedor($event)">
+        @for (c of proveedoresEncontrados(); track c.idTercero) {
+          <mat-option [value]="c">
+            <span>{{ c.nombre }}</span> <small class="cot__tenue">· {{ c.identificacion }}</small>
+          </mat-option>
+        }
+      </mat-autocomplete>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Sucursal</mat-label>
+      <mat-select [value]="idDireccion()" (selectionChange)="idDireccion.set($event.value); marcarCambio()" [disabled]="bloqueado() || !proveedor()">
+        @for (d of direcciones(); track d.idDireccion) {
+          <mat-option [value]="d.idDireccion">{{ textoDireccion(d) }}{{ d.principal ? ' (principal)' : '' }}</mat-option>
+        }
+        @if (direcciones().length === 0 && orden()?.direccionTexto) {
+          <mat-option [value]="idDireccion()">{{ orden()!.direccionTexto }}</mat-option>
+        }
+      </mat-select>
+      @if (!proveedor()) {
+        <mat-hint>Primero elige el proveedor</mat-hint>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Forma de pago</mat-label>
+      <mat-select [value]="idFormaPago()" (selectionChange)="idFormaPago.set($event.value); marcarCambio()" [disabled]="bloqueado()">
+        @for (f of catalogo()?.formasPago ?? []; track f.idFormaPago) {
+          <mat-option [value]="f.idFormaPago">{{ f.nombre }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>OBSERVACIONES</mat-label>
+      <mat-select [value]="observacionElegida()" (selectionChange)="elegirObservacion($event.value)" [disabled]="bloqueado()">
+        @for (o of opcionesObservaciones(); track o) {
+          <mat-option [value]="o">{{ o }}</mat-option>
+        }
+        <mat-option [value]="otraObservacion">Otro… (escribirla)</mat-option>
+      </mat-select>
+      <mat-hint>Cómo se paga y quién transporta</mat-hint>
+    </mat-form-field>
+
+    @if (observacionElegida() === otraObservacion) {
+      <mat-form-field appearance="outline" class="oc__observacion-libre">
+        <mat-label>Otra observación</mat-label>
+        <input matInput maxlength="1000" [ngModel]="observacionLibre()" (ngModelChange)="observacionLibre.set($event); marcarCambio()"
+          [disabled]="bloqueado()" placeholder="Ej. CRÉDITO - ENVÍAN POR TRANSPORTADORA" />
+      </mat-form-field>
+    }
+
+    <mat-form-field appearance="outline" class="oc__ancho">
+      <mat-label>Concepto</mat-label>
+      <input matInput maxlength="500" [ngModel]="concepto()" (ngModelChange)="concepto.set($event); marcarCambio()" [disabled]="bloqueado()" />
+    </mat-form-field>
+  </div>
+
+  <!-- ---------------- Cotización de origen ---------------- -->
+  <div class="cot__panel oc__cotizacion">
+    <div class="oc__cotizacion-fila">
+      <h3>Cotización</h3>
+      @if (cotizacionOrigen()) {
+        <span class="oc__cot-chip">
+          COT {{ cotizacionOrigen() }}
+          @if (orden()?.clienteCotizacion) {
+            <span class="cot__tenue">· {{ orden()!.clienteCotizacion }}</span>
+          } @else if (cotizacionWO()?.clienteNombre) {
+            <span class="cot__tenue">· {{ cotizacionWO()!.clienteNombre }}</span>
+          }
+          @if (!bloqueado()) {
+            <button mat-icon-button type="button" (click)="quitarCotizacionOrigen()" matTooltip="Quitar la cotización (la OC queda suelta)"
+              aria-label="Quitar la cotización"><mat-icon>close</mat-icon></button>
+          }
+        </span>
+      } @else {
+        <span class="cot__tenue">Sin cotización: OC suelta.</span>
+      }
+      @if (!bloqueado()) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="oc__cot-numero">
+          <mat-label>Número de COT</mat-label>
+          <input matInput inputmode="numeric" autocomplete="off" [(ngModel)]="textoCotizacion" (keydown.enter)="traerCotizacion()" placeholder="18250" />
+        </mat-form-field>
+        <button mat-stroked-button type="button" (click)="traerCotizacion()" [disabled]="buscandoCotizacion() || !textoCotizacion.trim()">
+          <mat-icon>download</mat-icon> {{ buscandoCotizacion() ? 'Buscando…' : 'Traer productos de la COT' }}
+        </button>
+      }
+    </div>
+    @if (catalogo()?.fechaCotizaciones; as fecha) {
+      <p class="cot__tenue">Cotizaciones de World Office copiadas al portal el {{ fecha | date: 'dd/MM HH:mm' }} (cada pocos minutos).</p>
+    }
+
+    @if (cotizacionWO(); as cot) {
+      <div class="oc__cot-panel">
+        <div class="oc__cot-titulo">
+          <strong>{{ cot.prefijo }} {{ cot.numero }}</strong>
+          <span>del {{ cot.fecha | date: 'dd/MM/yyyy' }}</span>
+          @if (cot.clienteNombre) {
+            <span>· {{ cot.clienteNombre }}</span>
+          }
+          @if (cot.vendedor) {
+            <span class="cot__tenue">· vendedor(a) {{ cot.vendedor }}</span>
+          }
+        </div>
+        <div class="cot__tabla-contenedor">
+          <table class="cot__tabla oc__tabla-cot">
+            <thead>
+              <tr>
+                <th><input type="checkbox" aria-label="Marcar todas" [checked]="lineasElegidas().length > 0 && lineasElegidas().length === lineasCotizacion().length"
+                  (change)="marcarTodas($any($event.target).checked)" /></th>
+                <th>Producto</th>
+                <th class="numero">Cotizado</th>
+                <th class="numero" matTooltip="Ya pedido en OC de World Office que citan esta COT">En OC (WO)</th>
+                <th class="numero" matTooltip="En otras OC del portal que todavía no están en WO">En el portal</th>
+                <th class="numero">A pedir</th>
+                <th>Última compra</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of lineasCotizacion(); track l.r.orden) {
+                <tr [class.oc__linea-apagada]="!l.r.productoActivo || l.pendiente === 0">
+                  <td><input type="checkbox" [checked]="l.elegida" [disabled]="!l.r.productoActivo" (change)="marcarLinea(l, $any($event.target).checked)"
+                    [attr.aria-label]="'Pedir ' + l.r.codigo" /></td>
+                  <td>
+                    <strong>{{ l.r.codigo }}</strong> {{ l.r.descripcion }}
+                    @if (!l.r.productoActivo) {
+                      <div class="cot__sin-existencia">Producto inactivo en WO</div>
+                    }
+                  </td>
+                  <td class="numero">{{ l.r.cantidad | number: '1.0-2' }}</td>
+                  <td class="numero">{{ l.r.cantidadEnOrdenesCompra | number: '1.0-2' }}</td>
+                  <td class="numero">{{ l.r.cantidadEnPortal | number: '1.0-2' }}</td>
+                  <td class="numero">
+                    <input class="cot__control cot__control--numero" type="text" inputmode="decimal" autocomplete="off" [value]="formatear(l.cantidad)"
+                      (focus)="$any($event.target).select()" (change)="cantidadLinea(l, $any($event.target).value)" [disabled]="!l.r.productoActivo"
+                      [attr.aria-label]="'Cantidad a pedir de ' + l.r.codigo" />
+                  </td>
+                  <td>
+                    @if (l.r.ultimaCompra; as c) {
+                      <div>{{ c.valorUnitario | currency: 'COP' : 'symbol-narrow' : '1.0-2' }} <span class="cot__tenue">+ IVA {{ c.iva | percent }}</span></div>
+                      <div class="cot__tenue">{{ textoUltimaCompra(c) }}</div>
+                    } @else {
+                      <span class="cot__tenue">Sin compras en 3 años</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="oc__cot-acciones">
+          <span class="cot__tenue">Se agregan con la cantidad "A pedir" y el costo de la última compra (revísalo).</span>
+          <button mat-button type="button" (click)="cerrarCotizacion()">Cerrar</button>
+          <button mat-flat-button type="button" (click)="agregarDeCotizacion()" [disabled]="lineasElegidas().length === 0">
+            <mat-icon>playlist_add</mat-icon> Agregar {{ lineasElegidas().length }} producto(s)
+          </button>
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- ---------------- Más Datos ---------------- -->
+  @if ((catalogo()?.camposMasDatos ?? []).length > 0) {
+    <div class="cot__panel cot__mas-datos">
+      <button type="button" class="cot__seccion" (click)="masDatosAbierto.set(!masDatosAbierto())" [attr.aria-expanded]="masDatosAbierto()">
+        <mat-icon>{{ masDatosAbierto() ? 'expand_less' : 'expand_more' }}</mat-icon>
+        <h3>Más Datos</h3>
+        <span class="cot__tenue">{{ masDatosLlenos() }} de {{ catalogo()!.camposMasDatos.length }} llenos · {{ masDatosAbierto() ? 'clic para ocultar' : 'clic para llenarlos' }}</span>
+      </button>
+      @if (masDatosAbierto()) {
+        <div class="cot__mas-datos-campos">
+          @for (campo of catalogo()!.camposMasDatos; track campo.numero) {
+            <mat-form-field appearance="outline">
+              <mat-label>{{ campo.etiqueta }}</mat-label>
+              <input matInput maxlength="500" [ngModel]="masDatos()[campo.numero] ?? ''" (ngModelChange)="cambiarMasDato(campo.numero, $event)" [disabled]="bloqueado()" />
+            </mat-form-field>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ---------------- Productos ---------------- -->
+  <div class="cot__panel">
+    @if (!bloqueado()) {
+      <div class="cot__agregar">
+        <mat-form-field appearance="outline" class="cot__buscar-producto" subscriptSizing="dynamic">
+          <mat-label>Agregar producto</mat-label>
+          <mat-icon matPrefix>add_shopping_cart</mat-icon>
+          <input matInput [ngModel]="textoProducto" (ngModelChange)="buscarProducto($event)" [matAutocomplete]="autoProducto" (paste)="alPegar($event)"
+            placeholder="Código o palabras de la descripción (ej. az carta)" />
+          <mat-autocomplete #autoProducto="matAutocomplete" [displayWith]="sinTexto" (optionSelected)="agregarProducto($event)" class="cot__opciones-producto">
+            @if (buscandoProductos()) {
+              <mat-option disabled>Buscando…</mat-option>
+            }
+            @for (p of productosEncontrados(); track p.idInventario) {
+              <mat-option [value]="p">
+                <div class="cot__opcion">
+                  <span><strong>{{ p.codigo }}</strong> {{ p.descripcion }}</span>
+                  <small class="cot__tenue">IVA {{ p.iva | percent }} · {{ textoExistencias(p.existencias) }}</small>
+                </div>
+              </mat-option>
+            }
+          </mat-autocomplete>
+        </mat-form-field>
+        <button mat-stroked-button type="button" class="cot__boton-pegar" (click)="pegadoAbierto() ? cerrarPegado() : abrirPegado()"
+          matTooltip="Código, cantidad y costo antes de IVA copiados de Excel">
+          <mat-icon>content_paste</mat-icon> Pegar desde Excel
+        </button>
+      </div>
+
+      @if (pegadoAbierto()) {
+        <div class="cot__pegado">
+          <div class="cot__pegado-titulo">
+            <h3>Pegar desde Excel</h3>
+            <span class="cot__tenue">
+              En Excel selecciona las columnas <strong>Código · Cantidad · Costo antes de IVA</strong> (en ese orden), cópialas y pégalas aquí.
+              El costo es opcional: si falta, se toma el de la última compra del producto. Los puntos de miles se respetan (54.555 = cincuenta y cuatro mil).
+            </span>
+          </div>
+          <textarea class="cot__pegado-texto" rows="6" [ngModel]="textoPegado" (ngModelChange)="cambiarTextoPegado($event)"
+            placeholder="PJ-10029&#9;10&#9;5.005&#10;15400801&#9;1&#9;54.555" aria-label="Líneas pegadas desde Excel"></textarea>
+
+          @if (lineasPegadas().length > 0) {
+            <div class="cot__tabla-contenedor">
+              <table class="cot__tabla cot__tabla--pegado">
+                <thead>
+                  <tr><th>Línea</th><th>Código</th><th>Producto</th><th class="numero">Cantidad</th><th class="numero">Costo unit.</th><th>Estado</th></tr>
+                </thead>
+                <tbody>
+                  @for (l of lineasPegadas(); track l.linea) {
+                    <tr [class.cot__pegado-error]="!!l.error">
+                      <td class="cot__tenue">{{ l.linea }}</td>
+                      <td><strong>{{ l.codigo || '—' }}</strong></td>
+                      <td>{{ l.producto?.descripcion ?? '' }}</td>
+                      <td class="numero">{{ l.cantidad != null ? (l.cantidad | number: '1.0-4') : '' }}</td>
+                      <td class="numero">
+                        @if (l.valor != null) {
+                          {{ l.valor | currency: 'COP' : 'symbol-narrow' : '1.0-2' }}
+                        } @else if (costoPropuesto(l); as costo) {
+                          <span class="cot__tenue">{{ costo | currency: 'COP' : 'symbol-narrow' : '1.0-2' }} (última compra)</span>
+                        } @else if (l.producto) {
+                          <span class="cot__tenue">Sin compras: escríbelo</span>
+                        }
+                      </td>
+                      <td>
+                        @if (l.error) {
+                          <span class="cot__pegado-mal"><mat-icon>error</mat-icon> {{ l.error }}</span>
+                        } @else if (l.repetidoEn != null) {
+                          <span class="cot__pegado-repetido"><mat-icon>info</mat-icon> Ya está en la línea {{ l.repetidoEn }}</span>
+                        } @else {
+                          <span class="cot__pegado-bien"><mat-icon>check_circle</mat-icon> Listo</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (hayRepetidas()) {
+              <div class="cot__pegado-repetidos">
+                <span>Los productos que ya están en la orden de compra:</span>
+                <label><input type="radio" name="modoRepetido" [checked]="modoRepetido() === 'sumar'" (change)="modoRepetido.set('sumar')" /> sumar la cantidad a esa línea (y tomar el costo pegado)</label>
+                <label><input type="radio" name="modoRepetido" [checked]="modoRepetido() === 'nueva'" (change)="modoRepetido.set('nueva')" /> agregarlos como otra línea</label>
+              </div>
+            }
+          }
+
+          <div class="cot__pegado-acciones">
+            <button mat-button type="button" (click)="cerrarPegado()">Cancelar</button>
+            @if (lineasPegadas().length === 0) {
+              <button mat-flat-button type="button" (click)="revisarPegado()" [disabled]="!textoPegado.trim() || revisandoPegado()">
+                <mat-icon>fact_check</mat-icon> {{ revisandoPegado() ? 'Revisando…' : 'Revisar' }}
+              </button>
+            } @else {
+              <button mat-flat-button type="button" (click)="agregarPegado()" [disabled]="pegadasValidas().length === 0">
+                <mat-icon>playlist_add</mat-icon> Agregar {{ pegadasValidas().length }} de {{ lineasPegadas().length }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    }
+
+    @if (renglones().length > 1) {
+      <div class="cot__filtro">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-icon matPrefix>search</mat-icon>
+          <mat-label>Buscar en esta orden de compra</mat-label>
+          <input matInput [ngModel]="filtro()" (ngModelChange)="filtro.set($event)" placeholder="Código o descripción" />
+          @if (filtro()) {
+            <button matSuffix mat-icon-button type="button" (click)="filtro.set('')" aria-label="Quitar filtro"><mat-icon>close</mat-icon></button>
+          }
+        </mat-form-field>
+        @if (filtro()) {
+          <span class="cot__tenue">Mostrando {{ renglonesVisibles().length }} de {{ renglones().length }} líneas</span>
+        }
+      </div>
+    }
+
+    <div class="cot__tabla-contenedor">
+      <table class="cot__tabla">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Producto</th>
+            <th>Bodega</th>
+            <th class="numero">Cantidad</th>
+            <th class="numero">Costo unit.</th>
+            <th class="numero">IVA</th>
+            <th class="numero">Total</th>
+            <th>Nota</th>
+            @if (editable()) {
+              <th></th>
+            }
+          </tr>
+        </thead>
+        <tbody (keydown)="navegar($event)">
+          @for (v of renglonesVisibles(); track v.r.clave; let i = $index) {
+            @let r = v.r;
+            <tr>
+              <td class="cot__tenue">{{ v.n }}</td>
+              <td class="cot__producto">
+                @if (cambiandoProducto() === r.clave) {
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cot__cambiar">
+                    <input matInput [ngModel]="textoCambio" (ngModelChange)="buscarCambio($event)" [matAutocomplete]="autoCambio"
+                      (keydown.escape)="cancelarCambio()" placeholder="Nuevo código o descripción" aria-label="Nuevo producto" />
+                    <mat-autocomplete #autoCambio="matAutocomplete" [displayWith]="sinTexto" (optionSelected)="cambiarProducto(r, $event)" class="cot__opciones-producto">
+                      @if (buscandoProductos()) {
+                        <mat-option disabled>Buscando…</mat-option>
+                      }
+                      @for (p of productosEncontrados(); track p.idInventario) {
+                        <mat-option [value]="p">
+                          <div class="cot__opcion">
+                            <span><strong>{{ p.codigo }}</strong> {{ p.descripcion }}</span>
+                            <small class="cot__tenue">IVA {{ p.iva | percent }} · {{ textoExistencias(p.existencias) }}</small>
+                          </div>
+                        </mat-option>
+                      }
+                    </mat-autocomplete>
+                  </mat-form-field>
+                  <div class="cot__cambiar-ayuda">
+                    <span class="cot__tenue">Reemplaza {{ r.codigo }}; se conservan cantidad, bodega y nota (el costo pasa al de la última compra).</span>
+                    <button mat-button type="button" (click)="cancelarCambio()">Cancelar</button>
+                  </div>
+                } @else {
+                  <div class="cot__producto-fila">
+                    <div>
+                      <strong>{{ r.codigo }}</strong> {{ r.descripcion }}
+                      <div class="cot__tenue">{{ r.unidadMedida }}</div>
+                    </div>
+                    @if (!bloqueado()) {
+                      <button mat-icon-button type="button" class="cot__editar-producto" (click)="empezarCambio(r)" tabindex="-1"
+                        matTooltip="Cambiar el producto" aria-label="Cambiar el producto"><mat-icon>edit</mat-icon></button>
+                    }
+                  </div>
+                }
+              </td>
+              <td>
+                <select class="cot__control" [value]="r.idBodega" (change)="actualizarRenglon(r, { idBodega: $any($event.target).value })" [disabled]="bloqueado()" aria-label="Bodega"
+                  [attr.data-fila]="i" data-col="0">
+                  @for (b of catalogo()?.bodegas ?? []; track b.idBodega) {
+                    <option [value]="b.idBodega" [selected]="b.idBodega === r.idBodega">{{ b.nombre }}</option>
+                  }
+                </select>
+                @if (existenciaEnBodega(r); as existencia) {
+                  <div class="cot__tenue" [matTooltip]="existenciaTodas(r)">Existencia: {{ existencia | number: '1.0-2' }}</div>
+                } @else if (r.existencias) {
+                  <div class="cot__sin-existencia" [matTooltip]="existenciaTodas(r)">Sin existencia</div>
+                }
+              </td>
+              <td class="numero">
+                <input class="cot__control cot__control--numero" type="text" inputmode="decimal" autocomplete="off" [value]="textoNumero(r, 'cantidad')"
+                  [class.cot__control--invalido]="numeroInvalido(r, 'cantidad')" (focus)="$any($event.target).select()"
+                  (input)="escribirNumero(r, 'cantidad', $any($event.target).value)" (blur)="soltarNumero(r, 'cantidad')" (paste)="alPegar($event)"
+                  [disabled]="bloqueado()" aria-label="Cantidad" [attr.data-fila]="i" data-col="1" />
+              </td>
+              <td class="numero">
+                <input class="cot__control cot__control--numero cot__control--valor" type="text" inputmode="decimal" autocomplete="off" [value]="textoNumero(r, 'valorUnitario')"
+                  [class.cot__control--invalido]="numeroInvalido(r, 'valorUnitario') || !(r.valorUnitario > 0)" (focus)="$any($event.target).select()"
+                  (input)="escribirNumero(r, 'valorUnitario', $any($event.target).value)" (blur)="soltarNumero(r, 'valorUnitario')" (paste)="alPegar($event)"
+                  [disabled]="bloqueado()" aria-label="Costo unitario antes de IVA" [attr.data-fila]="i" data-col="2" />
+                @if (ultimaCompra(r); as c) {
+                  <div class="cot__tenue oc__ultima" [matTooltip]="textoUltimaCompra(c)">
+                    Última: {{ c.valorUnitario | currency: 'COP' : 'symbol-narrow' : '1.0-2' }}
+                  </div>
+                }
+              </td>
+              <td class="numero">
+                <select class="cot__control oc__iva" [value]="r.iva" (change)="actualizarRenglon(r, { iva: +$any($event.target).value })" [disabled]="bloqueado()"
+                  aria-label="IVA" [attr.data-fila]="i" data-col="3">
+                  @for (t of tarifasIva; track t) {
+                    <option [value]="t" [selected]="t === r.iva">{{ t | percent }}</option>
+                  }
+                  @if (!tarifasIva.includes(r.iva)) {
+                    <option [value]="r.iva" selected>{{ r.iva | percent: '1.0-2' }}</option>
+                  }
+                </select>
+              </td>
+              <td class="numero">{{ totalRenglon(r) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
+              <td>
+                <input class="cot__control cot__control--nota" maxlength="500" autocomplete="off" [value]="r.nota" (focus)="$any($event.target).select()"
+                  (input)="actualizarRenglon(r, { nota: $any($event.target).value })" [disabled]="bloqueado()" aria-label="Nota del renglón"
+                  [attr.data-fila]="i" data-col="4" />
+              </td>
+              @if (editable()) {
+                <td>
+                  <button mat-icon-button type="button" (click)="quitarRenglon(r)" [disabled]="ocupado()" tabindex="-1" aria-label="Quitar producto"><mat-icon>delete_outline</mat-icon></button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td [attr.colspan]="editable() ? 9 : 8" class="cot__vacio">
+                @if (renglones().length > 0) {
+                  Ningún producto de la orden de compra coincide con "{{ filtro() }}".
+                } @else {
+                  Sin productos. Tráelos de una cotización, búscalos arriba por código o descripción, o pégalos desde Excel.
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <dl class="cot__totales">
+      <div><dt>Cantidades</dt><dd>{{ totales().cantidades | number: '1.0-2' }}</dd></div>
+      <div><dt>Subtotal</dt><dd>{{ totales().subtotal | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</dd></div>
+      <div><dt>IVA</dt><dd>{{ totales().iva | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</dd></div>
+      <div class="cot__total"><dt>Total</dt><dd>{{ totales().total | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</dd></div>
+    </dl>
+  </div>
+
+  @if (cambios() && editable()) {
+    <p class="cot__tenue cot__sin-guardar">Hay cambios sin guardar.</p>
+  }
+  @if (editable() && renglones().length > 0) {
+    <p class="cot__tenue cot__atajos">
+      Teclado en la tabla: ← → cambian de campo, ↑ ↓ o Enter cambian de línea, F2 para editar el texto sin salir del campo.
+    </p>
+  }
+  @if (catalogo(); as c) {
+    <p class="cot__tenue">
+      Catálogo de World Office: productos actualizados {{ c.estado.fechaProductos | date: 'dd/MM HH:mm' }},
+      existencias {{ c.estado.fechaExistencias | date: 'dd/MM HH:mm' }}.
+    </p>
+  }
+</section>

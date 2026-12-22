@@ -74,7 +74,7 @@ export class UsuarioFormDialogComponent {
 
   /** El rol que crea cotizaciones exige los dos datos de WO. */
   readonly rolCotizaciones = computed(() =>
-    this.data.roles.find((r) => r.activo && r.puedeCrearCotizaciones && this.rolesIds().includes(r.id)) ?? null
+    this.data.roles.find((r) => r.activo && (r.puedeCrearCotizaciones || r.puedeCrearOrdenesCompra) && this.rolesIds().includes(r.id)) ?? null
   );
 
   constructor() {
@@ -155,7 +155,7 @@ export class UsuarioFormDialogComponent {
     if (!this.nombre.trim() || !this.email.trim() || (!this.editando && !this.password)) return;
     const faltan = this.faltantesWO();
     if (faltan.length) {
-      this.error.set(`El rol "${this.rolCotizaciones()!.nombre}" crea cotizaciones en World Office: falta ${faltan.join(' y ')}.`);
+      this.error.set(`El rol "${this.rolCotizaciones()!.nombre}" crea documentos en World Office: falta ${faltan.join(' y ')}.`);
       return;
     }
     const idTerceroWO = this.persona()?.idTerceroWO ?? null;

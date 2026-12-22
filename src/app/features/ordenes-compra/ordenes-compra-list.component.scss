@@ -1,0 +1,4 @@
+// La lista reutiliza los estilos de la de cotizaciones; aquí solo el chip de aprobación.
+@use '../cotizaciones/estado-cotizacion' as *;
+
+@include estados-aprobacion;

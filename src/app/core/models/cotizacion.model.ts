@@ -161,4 +161,8 @@ export interface ConfiguracionDocumentosWO {
   fechaActualizacion: string | null;
   actualizadoPor: string | null;
   cotizacionesEnCola: number;
+  /** Órdenes de compra del portal (2026-12-21). */
+  prefijoOrdenCompra: string;
+  crearOrdenesCompraEnWorldOffice: boolean;
+  ordenesCompraEnCola: number;
 }
